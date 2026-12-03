@@ -60,13 +60,15 @@ async function loadCustomModels(){
         if(m.hidden){MODELS.splice(idx,1);hiddenBuiltins.add(m.id);}
         else MODELS[idx]={...MODELS[idx],name:m.name,desc:m.desc,fields:m.fields,edited:true};
       }else if(!m.hidden){
-        MODELS.push({...m,available:true,sample:null});
+        // Modelos prontos antigos (ex.: "breno" editado) viram modelos pessoais, para não se perderem
+        const id=m.team||m.id.startsWith('custom_')?m.id:'custom_'+m.id;
+        MODELS.push({...m,id,available:true,sample:null});
       }
     });
-    if(MODELS.some(m=>m.id.startsWith('custom_')||m.team)){
-      ['m2','m3'].forEach(pid=>{const idx=MODELS.findIndex(x=>x.id===pid);if(idx>=0)MODELS.splice(idx,1);});
-    }
   }catch(e){}
+  modelsLoaded=true;
+  if(activeModel)activeModel=MODELS.find(m=>m.id===activeModel.id)||null;
+  if(!activeModel&&MODELS.length===1)activeModel=MODELS[0];
 }
 
 // ── Modelos ───────────────────────────────────────────────────────
@@ -87,16 +89,14 @@ function builtinModel(id){
   };
   return all[id];
 }
-const BUILTIN_IDS=['breno'];
+// O sistema começa sem modelos prontos: cada pessoa cria os seus (com a IA ou a partir de uma planilha)
+const BUILTIN_IDS=[];
 const hiddenBuiltins=new Set();
 const MODELS=[];
+let modelsLoaded=false; // true depois de carregar os modelos da conta (o pop-up do primeiro modelo espera isso)
 function resetModels(){
   hiddenBuiltins.clear();
-  MODELS.splice(0,MODELS.length,
-    ...BUILTIN_IDS.map(builtinModel),
-    {id:'m2',name:'Modelo 2',available:false,desc:'Em breve',fields:[],sample:null},
-    {id:'m3',name:'Modelo 3',available:false,desc:'Em breve',fields:[],sample:null},
-  );
+  MODELS.splice(0,MODELS.length,...BUILTIN_IDS.map(builtinModel));
 }
 resetModels();
 
@@ -148,6 +148,21 @@ function buildModelGrid(){
   if(dz){
     if(!activeModel){dz.classList.add('dz-disabled');if(hint)hint.style.display='';}
     else{dz.classList.remove('dz-disabled');if(hint)hint.style.display='none';}
+  }
+  if(hint)hint.textContent=MODELS.length?'← Selecione um modelo acima primeiro':'Crie um modelo acima para enviar a planilha';
+  // "Carregar exemplo" só faz sentido para modelos que têm dados de exemplo
+  const sh=document.querySelector('#upload-screen .sample-hint');
+  if(sh)sh.hidden=!(activeModel&&activeModel.sample);
+  if(!MODELS.length){
+    grid.innerHTML=`<div class="model-empty">
+      <strong>Você ainda não tem modelos de análise</strong>
+      <span>O modelo diz quais colunas da planilha viram quadros no painel. Crie o primeiro:</span>
+      <div class="model-empty-btns">
+        <button type="button" class="ab-btn primary" data-first-model="ai">Montar com a IA</button>
+        <button type="button" class="ab-btn" data-first-model="sheet">A partir de uma planilha</button>
+      </div>
+    </div>`;
+    return;
   }
   MODELS.forEach(m => {
     const card = document.createElement('div');
@@ -3063,6 +3078,8 @@ function showUploadScreen(){
     document.getElementById('sidebar-user-email').textContent=currentUser.email;
     document.getElementById('sidebar-avatar').textContent=initials||'U';
   }
+  // Primeira visita sem modelos: oferece criar um (espera as outras telas fecharem)
+  setTimeout(()=>{if(typeof firstModelCheck==='function')firstModelCheck();},250);
 }
 
 // Depois do login (ou sessão existente): carrega dados do usuário e abre o app
@@ -7119,4 +7136,56 @@ document.getElementById('ab-result').addEventListener('click',e=>{
       case 'sample':XLSX.writeFile(abBook(abPlan,true),abFileName(abPlan,'-exemplo'));break;
     }
   }catch(err){showToast(err.message||'Não deu certo. Tente de novo.');}
+});
+// ── Primeiro modelo: pop-up na primeira visita à Nova análise de quem não tem modelos ──
+function firstModelKey(){return 'first-model-popup:'+(currentUser?currentUser.id:'');}
+function firstModelAct(kind){
+  firstModelClose();
+  if(kind==='ai'){
+    abSetOpen(true);
+    document.getElementById('ab-box').scrollIntoView({block:'start',behavior:'smooth'});
+    setTimeout(()=>document.getElementById('ab-prompt').focus(),250);
+  }else if(kind==='sheet'){
+    showCreateScreen();
+  }
+}
+let fmLastFocus=null;
+function firstModelOpen(){
+  const m=document.getElementById('fm-modal');
+  fmLastFocus=document.activeElement;
+  m.hidden=false;
+  try{localStorage.setItem(firstModelKey(),'1');}catch(e){}
+  m.querySelector('.fm-opt').focus();
+}
+function firstModelClose(){
+  const m=document.getElementById('fm-modal');
+  if(m.hidden)return;
+  m.hidden=true;
+  if(fmLastFocus&&fmLastFocus.focus)try{fmLastFocus.focus();}catch(e){}
+}
+function firstModelCheck(){
+  if(!currentUser||!modelsLoaded||MODELS.length)return;
+  if(document.getElementById('upload-screen').style.display!=='flex')return;
+  if(document.querySelector('.page-overlay:not([hidden])'))return; // outra tela por cima (ex.: Início)
+  try{if(localStorage.getItem(firstModelKey()))return;}catch(e){}
+  firstModelOpen();
+}
+document.getElementById('fm-modal').addEventListener('click',e=>{
+  const b=e.target.closest('[data-fm]');
+  if(b){firstModelAct(b.dataset.fm);return;}
+  if(e.target.id==='fm-modal')firstModelClose(); // clique fora da caixa
+});
+document.getElementById('fm-modal').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.stopPropagation();firstModelClose();return;}
+  if(e.key!=='Tab')return;
+  // Mantém o foco dentro do pop-up
+  const f=[...e.currentTarget.querySelectorAll('button')];
+  const i=f.indexOf(document.activeElement);
+  if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus();}
+  else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus();}
+});
+// Botões da grade vazia de modelos
+document.getElementById('model-grid').addEventListener('click',e=>{
+  const b=e.target.closest('[data-first-model]');
+  if(b)firstModelAct(b.dataset.firstModel);
 });

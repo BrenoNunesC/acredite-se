@@ -24,8 +24,8 @@ Sair: no menu lateral, clique em Sair da conta. A sessão também termina sozinh
 palavras: nova análise, analisar, planilha, enviar, carregar, arquivo, excel, xlsx, xls, csv, upload, arrastar, modelo de análise, exemplo, google sheets, sheets, link
 Abra Nova análise (cartão no Início ou Nova análise no menu lateral). Primeiro escolha um Modelo de análise na grade; depois arraste o arquivo para "Arraste seu arquivo aqui" ou clique para escolher (.xlsx, .xls ou .csv). O painel abre em seguida.
 Importar do Google Sheets: cole o link da planilha; ela precisa estar com acesso "Qualquer pessoa com o link" para leitura.
-Carregar exemplo: abre uma planilha de exemplo para ver como funciona.
-O modelo pronto "Breno" analisa os campos Módulo, Origem, Esfera e Status. Datas no formato dd/mm/aaaa são reconhecidas.
+O sistema não vem com modelos prontos: cada pessoa cria os seus. Na primeira vez que alguém sem modelos abre a Nova análise, aparece o aviso "Crie seu primeiro modelo de análise" com duas opções: Montar com a IA (recomendado) ou A partir de uma planilha minha. Agora não fecha o aviso; a grade de modelos vazia mostra os mesmos dois botões.
+Datas no formato dd/mm/aaaa são reconhecidas.
 
 ## Montar com a IA: criar planilha e modelo do zero
 palavras: montar com a ia, criar planilha, montar planilha, planilha de controle, planilha modelo, template, não tenho planilha, sugerir colunas, colunas, criar modelo com ia, dados de exemplo, baixar planilha, planilha vazia, instruções
