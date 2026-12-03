@@ -10,7 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22fg%22%20x1%3D%2226%22%20y1%3D%224%22%20x2%3D%226%22%20y2%3D%2226%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%231D8CD8%22%2F%3E%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%234F4BDF%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%236A2FD8%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M19.5%2025H14A10%2010%200%200%201%2014%205H20A5%205%200%200%201%2025%2010V19.5%22%20stroke%3D%22url(%23fg)%22%20stroke-width%3D%224.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2225%22%20cy%3D%2225.2%22%20r%3D%222.6%22%20fill%3D%22%234DB6EA%22%2F%3E%3C%2Fsvg%3E">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
     </div>
     <div class="login-card">
       <div class="login-title">Entrar</div>
-      <div class="login-sub">Acesse o sistema de geração de infográficos</div>
+      <div class="login-sub">Use o e-mail e a senha da sua conta.</div>
       <label class="login-label" for="login-email">E-mail</label>
       <input class="login-input" id="login-email" type="email" placeholder="seu@email.com" autocomplete="email" autocapitalize="none">
       <label class="login-label" for="login-pass">Senha</label>
@@ -61,14 +61,14 @@
         <div class="reg-success-icon">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
         </div>
-        <div class="reg-success-title">Conta criada!</div>
-        <div class="reg-success-sub">Seu acesso foi configurado com sucesso. Faça login para continuar.</div>
+        <div class="reg-success-title">Conta criada</div>
+        <div class="reg-success-sub">Agora entre com o e-mail e a senha que você acabou de cadastrar.</div>
         <button class="login-btn" id="reg-goto-login-btn" type="button">Ir para login</button>
       </div>
       <!-- Estado: formulário -->
       <div id="reg-form">
         <div class="login-title">Criar conta</div>
-        <div class="login-sub">Preencha os dados para acessar o sistema</div>
+        <div class="login-sub">Você vai usar este e-mail para entrar.</div>
         <label class="login-label" for="reg-name">Nome completo</label>
         <input class="login-input" id="reg-name" type="text" placeholder="Seu nome" autocomplete="name" autocapitalize="words">
         <label class="login-label" for="reg-email">E-mail</label>
@@ -370,7 +370,7 @@
       <div class="home-hero-text">
         <span class="home-eyebrow">acredite.se</span>
         <div class="home-hi" id="home-hi">Olá</div>
-        <p class="home-sub">Transforme planilhas em análises, infográficos e apresentações. Escolha por onde começar.</p>
+        <p class="home-sub">Envie uma planilha e escolha o que fazer com ela: uma análise, um infográfico ou uma apresentação.</p>
         <div class="home-stats" id="home-stats"></div>
         <button class="home-tour-btn" id="home-tour-btn" type="button">Ver tutorial</button>
       </div>
