@@ -862,12 +862,23 @@ function timeSvg(td,c){
   const every=Math.ceil(n/12);
   td.periods.forEach((p,i)=>{if(i%every===0)s+=`<text x="${xc(i).toFixed(1)}" y="${padT+plotH+17}" text-anchor="middle" style="fill:${c.mid};font-size:10px">${esc(p.label)}</text>`;});
   if(!lines){
-    const bw=Math.max(2,Math.min(42,step*.66));
+    const bw=Math.max(2,Math.min(36,step*.6));
+    const tots=td.periods.map(p=>p.total);
+    const peak=tots.indexOf(Math.max(...tots)),low=tots.indexOf(Math.min(...tots));
+    const avg=tots.reduce((a,b)=>a+b,0)/Math.max(n,1);
     td.periods.forEach((p,i)=>{
       const yy=y(p.total),x=xc(i)-bw/2;
-      s+=`<rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${(padT+plotH-yy).toFixed(1)}" rx="${Math.min(4,bw/3).toFixed(1)}" style="fill:${c.bar}"><title>${esc(p.label)}: ${p.total.toLocaleString('pt-BR')} registros</title></rect>`;
-      if(n<=24&&p.total)s+=`<text x="${xc(i).toFixed(1)}" y="${(yy-5).toFixed(1)}" text-anchor="middle" style="fill:${c.ink};font-size:10px;font-weight:600">${p.total.toLocaleString('pt-BR')}</text>`;
+      // Pico em cor cheia; os outros períodos mais claros, para o destaque aparecer
+      const op=p.total===tots[peak]||i===n-1?1:.42;
+      s+=`<rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${(padT+plotH-yy).toFixed(1)}" rx="${Math.min(3,bw/3).toFixed(1)}" style="fill:${c.bar};fill-opacity:${op}"><title>${esc(p.label)}: ${p.total.toLocaleString('pt-BR')} registros</title></rect>`;
+      // Números só no pico, no menor e no último período (todos, se forem poucos)
+      if(p.total&&(n<=12||i===peak||i===low||i===n-1))s+=`<text x="${xc(i).toFixed(1)}" y="${(yy-5).toFixed(1)}" text-anchor="middle" style="fill:${c.ink};font-size:10px;font-weight:${i===peak?700:500}">${p.total.toLocaleString('pt-BR')}</text>`;
     });
+    if(n>1){
+      const ya=y(avg).toFixed(1);
+      s+=`<line x1="${padL}" x2="${W-padR}" y1="${ya}" y2="${ya}" style="stroke:${c.ink};stroke-width:1;stroke-dasharray:4 4;opacity:.55"/>`;
+      s+=`<text x="${W-padR}" y="${(+ya-5).toFixed(1)}" text-anchor="end" style="fill:${c.mid};font-size:10px;font-weight:600">média ${avg.toLocaleString('pt-BR',{maximumFractionDigits:1})}</text>`;
+    }
   }else{
     td.series.forEach(se=>{
       let d='',prevNull=true;
@@ -887,6 +898,23 @@ function timeSvg(td,c){
   }
   return s+'</svg>';
 }
+// Resumo numérico da evolução: pico, menor período, média e variação do último período
+function timeStats(td){
+  if(td.series.length||td.periods.length<2)return'';
+  const p=td.periods,t=p.map(x=>x.total),n=t.length;
+  const iMax=t.indexOf(Math.max(...t)),iMin=t.indexOf(Math.min(...t));
+  const avg=t.reduce((a,b)=>a+b,0)/n;
+  const last=t[n-1],prev=t[n-2];
+  const delta=prev?((last-prev)/prev*100):null;
+  const fmt=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1});
+  const cell=(lbl,val,sub,cls='')=>`<div class="tl-stat${cls}"><span>${lbl}</span><b>${val}</b><small>${sub}</small></div>`;
+  return `<div class="tl-stats">
+    ${cell('Pico',fmt(t[iMax]),esc(p[iMax].label))}
+    ${cell('Menor',fmt(t[iMin]),esc(p[iMin].label))}
+    ${cell('Média',fmt(avg),`por ${GRAN_NAME[td.gran]}`)}
+    ${cell('Último',fmt(last),delta===null?esc(p[n-1].label):`${delta>=0?'+':''}${fmt(delta)}% vs. anterior`,delta===null?'':delta>=0?' up':' down')}
+  </div>`;
+}
 function timeSection(){
   const dcs=dateCols();
   if(!dcs.length||timeCfg.index===null)return'';
@@ -900,7 +928,7 @@ function timeSection(){
       <label class="ana-ctl">Agrupar por <select class="tb-select" id="tm-gran">${[['auto','Automático'],['month','Mês'],['quarter','Trimestre'],['year','Ano']].map(([v,l])=>`<option value="${v}"${timeCfg.gran===v?' selected':''}>${l}</option>`).join('')}</select></label>
       <label class="ana-ctl">Mostrar <select class="tb-select" id="tm-by"><option value="">Total de registros</option>${vis.map(p=>`<option value="${p.index}"${timeCfg.by===p.index?' selected':''}>% de ${esc(p.title)}</option>`).join('')}</select></label>
     </div>
-    <div class="ana-body">${td.periods.length?`<div class="tl-wrap">${timeSvg(td)}</div>`:'<div class="p-empty">Nenhum registro com data nos filtros atuais.</div>'}</div>
+    <div class="ana-body">${td.periods.length?`${timeStats(td)}<div class="tl-wrap">${timeSvg(td)}</div>`:'<div class="p-empty">Nenhum registro com data nos filtros atuais.</div>'}</div>
   </details>`;
 }
 
@@ -919,10 +947,12 @@ function crossData(){
 }
 function crossTableHtml(cd,interactive){
   const maxCount=Math.max(1,...cd.m.flat());
+  const maxPct=Math.max(0,...cd.m.flatMap((row,i)=>row.map(n=>cd.rowTotals[i]?n/cd.rowTotals[i]*100:0)));
   const head=`<tr><th class="xt-corner">${esc(cd.a)} <span aria-hidden="true">╲</span> ${esc(cd.b)}</th>${cd.cols.map(c=>`<th>${esc(c)}</th>`).join('')}<th class="xt-tot">Total</th></tr>`;
   const body=cd.rows.map((r,i)=>`<tr><th>${esc(r)}</th>${cd.cols.map((c,j)=>{
     const n=cd.m[i][j],pct=cd.rowTotals[i]?n/cd.rowTotals[i]*100:0;
-    const heat=Math.round((cd.mode==='row'?pct/100:n/maxCount)*55);
+    // Intensidade relativa ao maior valor da tabela: as diferenças ficam visíveis
+    const heat=Math.round((cd.mode==='row'?pct/Math.max(maxPct,1):n/maxCount)*62);
     const txt=cd.mode==='row'?`${pct.toFixed(0)}%`:n.toLocaleString('pt-BR');
     const tip=`${cd.a}: ${r} · ${cd.b}: ${c} — ${n.toLocaleString('pt-BR')} registros (${pct.toFixed(1)}% da linha)`;
     return `<td style="--h:${heat}%"${interactive&&n?` data-cross="${i},${j}" tabindex="0"`:''} title="${esc(tip)}">${n?txt:'–'}</td>`;
@@ -1265,7 +1295,17 @@ function render(){
     if(!p.counts.length)return;
     const [topKey,topVal]=p.counts[0];
     const pct=total?((topVal/total)*100).toFixed(1):'0';
-    kpiCards+=`<div class="kpi-card" style="--pc:${p.color}"><div class="kpi-card-label">${esc(p.title)}</div><div class="kpi-card-top" title="${esc(topKey)}">${esc(topKey)}</div><div class="kpi-card-pct">${pct}%</div></div>`;
+    // Barra de distribuição: as 5 maiores categorias em tons da cor do quadro, o resto em cinza
+    const sum=p.counts.reduce((s,[,v])=>s+v,0)||1;
+    const top=p.counts.slice(0,5),rest=p.counts.slice(5).reduce((s,[,v])=>s+v,0);
+    const segs=top.map(([k,v],i)=>`<span style="flex:${v};opacity:${(1-i*.17).toFixed(2)}" title="${esc(k)}: ${(v/sum*100).toFixed(1)}%"></span>`).join('')
+      +(rest?`<span class="rest" style="flex:${rest}" title="Outras ${p.counts.length-5}: ${(rest/sum*100).toFixed(1)}%"></span>`:'');
+    kpiCards+=`<div class="kpi-card" style="--pc:${p.color}">
+      <div class="kpi-card-label">${esc(p.title)}<span>${p.counts.length} ${p.counts.length===1?'categoria':'categorias'}</span></div>
+      <div class="kpi-card-top" title="${esc(topKey)}">${esc(topKey)}</div>
+      <div class="kpi-card-pct">${pct}%<small>${topVal.toLocaleString('pt-BR')} registros</small></div>
+      <div class="kpi-dist" aria-hidden="true">${segs}</div>
+    </div>`;
   });
   let html=renderDateBar()+filterBarHtml();
   if(!total&&dateFilter)html+=`<div class="empty-filter">Nenhum registro no período escolhido.</div>`;
@@ -1277,7 +1317,9 @@ function render(){
     html+=`<div class="filter-bar">${chips?`<span class="filter-lbl">Filtrando por</span>${chips}<button class="filter-clear" data-unfilter="-1">Limpar filtros</button>`:''}
       <button class="filter-dl" data-dl="xlsx" title="Baixar só as linhas filtradas (Excel)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Baixar planilha filtrada <span>${total.toLocaleString('pt-BR')} linhas</span></button></div>`;
   }
-  html+=`<div class="kpi-block"><div class="kpi-main"><div class="kpi-num">${total.toLocaleString('pt-BR')}</div><div class="kpi-lbl">Registros Analisados</div>${cmpKpiHtml(cmp,total)}</div>${kpiCards?`<div class="kpi-summary">${kpiCards}</div>`:''}</div>`;
+  const allN=allRows.length;
+  const scope=total===allN?'Todas as linhas da aba':`${(total/Math.max(allN,1)*100).toFixed(0)}% de ${allN.toLocaleString('pt-BR')} linhas (filtros ativos)`;
+  html+=`<div class="kpi-block"><div class="kpi-main"><div class="kpi-lbl">Registros analisados</div><div class="kpi-num">${total.toLocaleString('pt-BR')}</div><div class="kpi-scope">${scope}</div>${cmpKpiHtml(cmp,total)}</div>${kpiCards?`<div class="kpi-summary">${kpiCards}</div>`:''}</div>`;
   html+=askSection();
   html+=panelToolbar();
   if(panels.length)html+=`<div class="panels-grid view-${viewMode}">${panels.map(p=>panelHtml(p,total,cmp)).join('')}</div>`;
@@ -3991,6 +4033,13 @@ async function assistRunCommand(cmd,arg){
       btn.click();
       return null;
     }
+    case 'analysis_build':{
+      // Abre a Nova análise e roda o "Montar com a IA" com a descrição pedida
+      if(!arg)return 'Diga o que a planilha deve controlar.';
+      appGo('models');
+      await abGenerate(arg);
+      return null;
+    }
     default:return null;
   }
 }
@@ -4007,7 +4056,7 @@ async function assistSend(text){
   try{
     let sheets=[];
     try{sheets=(await api('crm.php?action=list')).sheets.map(s=>s.name);}catch(e){}
-    const r=await api('ai.php?action=assist',{messages:assistHist.slice(-8),screen:assistScreen(),sheets});
+    const r=await api('ai.php?action=assist',{messages:assistHist.slice(-12),screen:assistScreen(),sheets});
     assistHist.push({role:'assistant',content:r.reply});
     let note=null;
     if(r.command){
@@ -4019,7 +4068,9 @@ async function assistSend(text){
     const reply=nav.hint?`${r.reply}\n\n${nav.hint}`:r.reply;
     assistLog('bot',reply);
     if(note)assistLog('bot err',note);
-    assistShowOnScreen(reply,r.target,nav.el);
+    // Balão na tela só quando há algo para apontar; respostas gerais ficam na conversa
+    if(nav.el||assistFindTarget(r.target))assistShowOnScreen(reply,r.target,nav.el);
+    else if(assistEl('assist-panel').hidden)assistTogglePanel(true);
     assistCap('answer');
   }catch(e){
     assistHist.pop();
@@ -4046,7 +4097,7 @@ function assistTogglePanel(on){
   if(!on)return;
   if(!assistGreeted){
     assistGreeted=true;
-    assistLog('bot','Oi! Sou a Cápsula. Posso explicar qualquer parte do sistema ou levar você até a tela certa. O que você quer fazer?');
+    assistLog('bot','Oi! Sou a Cápsula. Pode me perguntar qualquer coisa: sobre o sistema, fórmulas de planilha, qualidade e acreditação, ou qualquer outro assunto. Também monto planilhas e modelos de análise para você.');
   }
   assistStatus();
   assistEl('assist-input').focus();
@@ -6821,6 +6872,7 @@ document.getElementById('menu-crm-btn').addEventListener('click',openCrmPage);
     SCREENS.forEach(id=>{document.getElementById(id).style.display='none';});
     HOME_ACTIONS[action]();
   }
+  window.appGo=railGo; // usado pela Cápsula (ex.: montar planilha na Nova análise)
   // Fase de captura: roda antes dos cliques antigos de cada botão e os substitui
   rail.addEventListener('click',e=>{
     const item=e.target.closest('.sidebar-nav-item');
@@ -6868,3 +6920,183 @@ document.getElementById('menu-crm-btn').addEventListener('click',openCrmPage);
     .filter(Boolean).forEach(el=>mo.observe(el,{attributes:true,attributeFilter:['hidden','style','class']}));
   schedule();
 })();
+// ── Montar com a IA (Nova análise) ────────────────────────────────
+// A IA propõe as colunas da planilha e os campos do modelo. A pessoa escolhe os campos e:
+// cria o modelo, abre uma análise com dados de exemplo ou baixa a planilha (vazia ou com exemplos).
+let abPlan=null;
+const AB_KIND={id:'Código',date:'Data',category:'Categoria',number:'Número',text:'Texto'};
+function abPick(opts){
+  const total=opts.reduce((s,o)=>s+o.weight,0);
+  let r=Math.random()*total;
+  for(const o of opts){r-=o.weight;if(r<=0)return o.label;}
+  return opts[opts.length-1].label;
+}
+function abValue(c,i,date){
+  switch(c.kind){
+    case 'id':return `${c.prefix||''}${String(i+1).padStart(4,'0')}`;
+    case 'date':return date;
+    case 'category':return abPick(c.options);
+    case 'number':{
+      // Média de dois sorteios: mais valores no meio da faixa, como em dados reais
+      const t=(Math.random()+Math.random())/2;
+      return +(c.min+(c.max-c.min)*t).toFixed(c.decimals);
+    }
+    default:return c.examples[Math.floor(Math.random()*c.examples.length)];
+  }
+}
+function abRows(plan,n){
+  const now=new Date();
+  return Array.from({length:n},(_,i)=>{
+    const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-Math.floor(Math.random()*365));
+    // A primeira coluna de data é o registro; as outras (prazo, conclusão…) caem de 7 a 60 dias depois
+    let nDate=0;
+    return plan.columns.map(c=>{
+      if(c.kind!=='date')return abValue(c,i,d);
+      return nDate++===0?d:new Date(d.getFullYear(),d.getMonth(),d.getDate()+7+Math.floor(Math.random()*54));
+    });
+  }).sort((a,b)=>{
+    // Ordena pela data, quando houver, e refaz os códigos em ordem
+    const di=plan.columns.findIndex(c=>c.kind==='date');
+    return di<0?0:a[di]-b[di];
+  }).map((r,i)=>plan.columns.map((c,j)=>c.kind==='id'?abValue(c,i):r[j]));
+}
+function abBook(plan,withRows,withHelp=true){
+  const head=plan.columns.map(c=>c.name);
+  const book=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([head,...(withRows?abRows(plan,150):[])]);
+  ws['!cols']=plan.columns.map(c=>({wch:Math.max(12,c.name.length+2,c.kind==='text'?28:0)}));
+  // Datas com formato brasileiro, para o Excel não mostrar o número de série
+  const range=XLSX.utils.decode_range(ws['!ref']);
+  plan.columns.forEach((c,j)=>{
+    if(c.kind!=='date')return;
+    for(let r=1;r<=range.e.r;r++){const cell=ws[XLSX.utils.encode_cell({r,c:j})];if(cell){cell.t='n';cell.z='dd/mm/yyyy';delete cell.w;}}
+  });
+  XLSX.utils.book_append_sheet(book,ws,'Dados');
+  if(!withHelp)return book;
+  // Aba de instruções: o que preencher em cada coluna e os valores aceitos nas categorias
+  const ins=[['Coluna','Tipo','O que preencher','Valores aceitos']];
+  plan.columns.forEach(c=>ins.push([c.name,AB_KIND[c.kind]||c.kind,c.hint||'',
+    c.kind==='category'?c.options.map(o=>o.label).join(' | '):c.kind==='number'?`${c.prefix||''}${c.min} a ${c.prefix||''}${c.max}`:c.kind==='date'?'dd/mm/aaaa':'']));
+  if(plan.tips.length){ins.push([]);ins.push(['Dicas']);plan.tips.forEach(t=>ins.push([t]));}
+  const wi=XLSX.utils.aoa_to_sheet(ins);
+  wi['!cols']=[{wch:24},{wch:12},{wch:48},{wch:60}];
+  XLSX.utils.book_append_sheet(book,wi,'Instruções');
+  return book;
+}
+function abFileName(plan,suffix){
+  return `${(plan.name||'planilha').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase()||'planilha'}${suffix}.xlsx`;
+}
+function abCreateModel(plan){
+  const fields=plan.columns.filter(c=>c.kind==='category'&&c.field)
+    .map((c,i)=>({key:norm(c.name),label:c.name.slice(0,24),color:SWATCH_COLORS[i%SWATCH_COLORS.length]}));
+  if(!fields.length)throw new Error('Marque pelo menos uma coluna como campo do modelo.');
+  // Mesmo nome de um modelo que já existe: atualiza em vez de duplicar
+  const same=MODELS.find(m=>m.id.startsWith('custom_')&&norm(m.name)===norm(plan.name));
+  const model=same||{id:'custom_'+Date.now(),available:true,sample:null};
+  Object.assign(model,{name:plan.name.slice(0,40),desc:fields.map(f=>f.label).join(', '),fields});
+  if(!same){
+    ['m2','m3'].forEach(pid=>{const i=MODELS.findIndex(m=>m.id===pid);if(i>=0)MODELS.splice(i,1);});
+    MODELS.push(model);
+  }
+  activeModel=model;
+  saveCustomModels();
+  buildModelGrid();
+  return model;
+}
+function abRender(){
+  const box=document.getElementById('ab-result');
+  if(!abPlan){box.hidden=true;box.innerHTML='';return;}
+  const p=abPlan;
+  const nFields=p.columns.filter(c=>c.kind==='category'&&c.field).length;
+  const detail=c=>c.kind==='category'?c.options.map(o=>esc(o.label)).join(' · ')
+    :c.kind==='number'?`${esc(c.prefix||'')}${c.min.toLocaleString('pt-BR')} a ${esc(c.prefix||'')}${c.max.toLocaleString('pt-BR')}`
+    :c.kind==='id'?`${esc(c.prefix||'')}0001, ${esc(c.prefix||'')}0002…`
+    :c.kind==='date'?'dd/mm/aaaa':c.examples.slice(0,2).map(esc).join(' · ');
+  box.innerHTML=`
+    <div class="ab-res-head">
+      <div>
+        <label class="ab-name-lbl" for="ab-name">Nome do modelo</label>
+        <input class="ab-name" id="ab-name" maxlength="40" value="${esc(p.name)}">
+      </div>
+      <p class="ab-summary">${esc(p.summary)}</p>
+    </div>
+    <table class="ab-table">
+      <thead><tr><th scope="col">Coluna</th><th scope="col">Tipo</th><th scope="col">Valores</th><th scope="col">Campo do modelo</th></tr></thead>
+      <tbody>${p.columns.map((c,i)=>`<tr>
+        <td><strong>${esc(c.name)}</strong>${c.hint?`<small>${esc(c.hint)}</small>`:''}</td>
+        <td><span class="ab-kind k-${c.kind}">${AB_KIND[c.kind]}</span></td>
+        <td class="ab-vals">${detail(c)}</td>
+        <td>${c.kind==='category'?`<label class="ab-check"><input type="checkbox" data-ab-field="${i}" ${c.field?'checked':''}><span>${c.field?'Sim':'Não'}</span></label>`:'<span class="ab-na">—</span>'}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+    ${p.tips.length?`<ul class="ab-tips">${p.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+    <div class="ab-actions">
+      <button type="button" class="ab-btn primary" data-ab-act="open">Criar modelo e abrir com dados de exemplo</button>
+      <button type="button" class="ab-btn" data-ab-act="model">Só criar o modelo</button>
+      <button type="button" class="ab-btn" data-ab-act="blank">Baixar planilha vazia</button>
+      <button type="button" class="ab-btn" data-ab-act="sample">Baixar com exemplos</button>
+      <span class="ab-count">${nFields} ${nFields===1?'campo':'campos'} no modelo · ${p.columns.length} colunas</span>
+    </div>`;
+  box.hidden=false;
+}
+async function abGenerate(text){
+  const prompt=(text??document.getElementById('ab-prompt').value).trim();
+  const go=document.getElementById('ab-go'),box=document.getElementById('ab-result');
+  if(prompt.length<5){showToast('Descreva o que você quer acompanhar.');return;}
+  document.getElementById('ab-prompt').value=prompt;
+  go.disabled=true;go.textContent='Montando…';
+  box.hidden=false;box.innerHTML='<div class="ab-wait">A IA está desenhando a planilha e o modelo…</div>';
+  document.getElementById('ab-box').scrollIntoView({block:'start',behavior:'smooth'});
+  try{
+    abPlan=(await api('ai.php?action=plan_sheet',{prompt})).plan;
+    abRender();
+  }catch(e){
+    abPlan=null;
+    box.innerHTML=`<div class="ab-wait err">${esc(e.message||'Não foi possível montar agora. Tente de novo.')}</div>`;
+  }finally{
+    go.disabled=false;go.textContent='Montar planilha e modelo';
+  }
+}
+document.getElementById('ab-form').addEventListener('submit',e=>{e.preventDefault();abGenerate();});
+document.getElementById('ab-prompt').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();abGenerate();}
+});
+document.getElementById('ab-ideas').addEventListener('click',e=>{
+  const b=e.target.closest('[data-ab-idea]');
+  if(b){document.getElementById('ab-prompt').value=b.dataset.abIdea;document.getElementById('ab-prompt').focus();}
+});
+document.getElementById('ab-result').addEventListener('change',e=>{
+  const cb=e.target.closest('[data-ab-field]');
+  if(cb&&abPlan){abPlan.columns[+cb.dataset.abField].field=cb.checked;abRender();}
+});
+document.getElementById('ab-result').addEventListener('input',e=>{
+  if(e.target.id==='ab-name'&&abPlan)abPlan.name=e.target.value.trim()||'Novo modelo';
+});
+document.getElementById('ab-result').addEventListener('click',e=>{
+  const b=e.target.closest('[data-ab-act]');
+  if(!b||!abPlan)return;
+  try{
+    switch(b.dataset.abAct){
+      case 'model':{
+        const m=abCreateModel(abPlan);
+        showToast(`Modelo "${m.name}" criado. Agora envie a planilha.`);
+        document.getElementById('drop-zone').scrollIntoView({block:'center',behavior:'smooth'});
+        break;
+      }
+      case 'open':{
+        const m=abCreateModel(abPlan);
+        wb=abBook(abPlan,true,false);
+        sheetSource=null;updateSourceUi();
+        document.getElementById('file-lbl').textContent=abFileName(abPlan,'-exemplo');
+        document.getElementById('upload-screen').style.display='none';
+        document.getElementById('dashboard-screen').style.display='flex';
+        document.getElementById('dash-model-tag').textContent=m.name;
+        activeSheetIdx=0;buildSheetList();loadSheet(0);
+        showToast('Dados de exemplo gerados. Troque pela sua planilha quando quiser.');
+        break;
+      }
+      case 'blank':XLSX.writeFile(abBook(abPlan,false),abFileName(abPlan,''));break;
+      case 'sample':XLSX.writeFile(abBook(abPlan,true),abFileName(abPlan,'-exemplo'));break;
+    }
+  }catch(err){showToast(err.message||'Não deu certo. Tente de novo.');}
+});

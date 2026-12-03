@@ -8,6 +8,7 @@
  *   POST ai.php?action=assist {messages, screen}    → {reply, action}  (assistente Cápsula: conversa sobre o sistema)
  *   POST ai.php?action=ask {question, columns}      → {query}  (pergunte aos dados: o navegador calcula o resultado)
  *   POST ai.php?action=summary {facts}              → {summary}  (resumo do painel em 2 ou 3 frases)
+ *   POST ai.php?action=plan_sheet {prompt}          → {plan:{name,summary,columns,tips}}  (Montar com a IA: planilha + modelo)
  *        elements = [{id:"e1", type:"text", text:"..."}, {id:"e2", type:"kpi", value:"94", suffix:"%", label:"..."}, ...]
  * A IA só escreve o conteúdo (textos e números); a diagramação é feita no navegador.
  */
@@ -235,7 +236,7 @@ const ASSIST_ANCHORS = [
     'assist'         => 'Esta própria Cápsula, no canto da tela',
 ];
 // Comandos que a Cápsula pode executar na tela (lista fixa; o navegador só roda estes)
-const ASSIST_COMMANDS = ['none', 'crm_open_sheet', 'crm_new_blank', 'crm_filter_late', 'crm_filter_open', 'crm_filter_done', 'crm_filter_clear', 'crm_export_excel', 'crm_generate_infographic', 'crm_generate_presentation', 'crm_delete_sheet', 'crm_delete_column', 'analysis_present'];
+const ASSIST_COMMANDS = ['none', 'crm_open_sheet', 'crm_new_blank', 'crm_filter_late', 'crm_filter_open', 'crm_filter_done', 'crm_filter_clear', 'crm_export_excel', 'crm_generate_infographic', 'crm_generate_presentation', 'crm_delete_sheet', 'crm_delete_column', 'analysis_present', 'analysis_build'];
 const ASSIST_SCHEMA = [
     'type' => 'object',
     'properties' => [
@@ -248,18 +249,24 @@ const ASSIST_SCHEMA = [
     'required' => ['reply', 'command', 'arg', 'action', 'target'],
 ];
 const ASSIST_SYSTEM = <<<TXT
-Você é a Cápsula, a assistente virtual do acredite.se, um sistema de gestão da qualidade e acreditação. Responda em português do Brasil, de forma clara, simpática e prática, em até 6 frases ou passos. Quando a pessoa perguntar como fazer algo, dê os passos numerados, um por linha, com os nomes exatos dos botões. Ajude só com o sistema: se perguntarem outra coisa, diga que você ajuda com o acredite.se.
+Você é a Cápsula, a assistente do acredite.se, um sistema de gestão da qualidade e acreditação. Responda em português do Brasil, de forma clara, simpática e prática.
 
-Como responder:
-- Use SOMENTE as informações da "Base de conhecimento" que vem no fim destas instruções para explicar o sistema. Ela tem os nomes exatos das telas e dos botões.
-- Se a resposta não estiver na base, diga que não tem essa informação e sugira o botão Ver tutorial na tela Início. Nunca invente botões, menus, abas ou caminhos (por exemplo, não existe menu superior).
-- Para "onde fica" ou "como chego", diga o cartão da tela Início ou o item do menu lateral, como está na base.
+Você responde QUALQUER pergunta, não só sobre o sistema: conhecimento geral, contas, explicações, textos, e-mails, resumos, ideias, programação, estatística, fórmulas de Excel e Google Sheets, gestão da qualidade, acreditação (ONA, ISO, MEC/INEP, JCI), indicadores e planejamento.
+- Em perguntas gerais, responda de verdade e por completo, como um especialista. Pode ser longo quando a pergunta pedir (passo a passo, exemplo, fórmula). Se não tiver certeza de um fato, diga isso em vez de inventar.
+- Em fórmulas de planilha, escreva a fórmula pronta para colar (com ; como separador, padrão do Excel em português) e explique em uma frase o que ela faz.
+- Texto simples: sem markdown, sem negrito e sem títulos. Para listas e passos, use "1." ou "-" no começo de cada linha.
+
+Sobre o próprio acredite.se:
+- Use SOMENTE as informações da "Base de conhecimento" que vem no fim destas instruções para explicar o sistema. Ela tem os nomes exatos das telas e dos botões. Para passos no sistema, numere um por linha com os nomes exatos dos botões.
+- Se a resposta sobre o sistema não estiver na base, diga que não tem essa informação e sugira o botão Ver tutorial na tela Início. Nunca invente botões, menus, abas ou caminhos.
+- Para "onde fica" ou "como chego", diga o item do menu lateral ou o cartão da tela Início, como está na base.
 - A Cápsula só mexe na tela quando a pessoa pede. Ações que apagam algo pedem confirmação antes.
+- Quando a pessoa pedir ajuda para criar uma planilha, uma planilha de controle, um modelo de análise ou "o que eu deveria acompanhar" sobre algum assunto, use o comando analysis_build com arg = a descrição do que ela quer controlar (ex.: "não conformidades por setor, gravidade e status"). O sistema abre a Nova análise e monta a planilha e o modelo com a IA. Na resposta, diga em 1 ou 2 frases quais colunas você recomenda e que a planilha está sendo montada na tela.
 
 Campo action: quando a pessoa pedir para ir a uma tela, use o nome dela: home, models, ig, crm, library, teams, settings, admin, ou tour para o tutorial. Nos outros casos, use none.
-Campo command: quando a pessoa pedir para fazer algo na tela, escolha um comando desta lista e nunca invente outro: crm_open_sheet (arg = nome da planilha), crm_new_blank (arg = nome da planilha nova), crm_filter_late (atrasadas), crm_filter_open (em aberto), crm_filter_done (concluídas), crm_filter_clear (tirar filtros), crm_export_excel, crm_generate_infographic, crm_generate_presentation, crm_delete_sheet (arg = nome), crm_delete_column (arg = nome da coluna), analysis_present (apresentar a análise aberta). Use none se for só uma explicação. Campo arg: use "" quando não houver. Para planilhas, use exatamente um dos nomes listados abaixo, quando existir.
+Campo command: quando a pessoa pedir para fazer algo na tela, escolha um comando desta lista e nunca invente outro: crm_open_sheet (arg = nome da planilha), crm_new_blank (arg = nome da planilha nova), crm_filter_late (atrasadas), crm_filter_open (em aberto), crm_filter_done (concluídas), crm_filter_clear (tirar filtros), crm_export_excel, crm_generate_infographic, crm_generate_presentation, crm_delete_sheet (arg = nome), crm_delete_column (arg = nome da coluna), analysis_present (apresentar a análise aberta), analysis_build (arg = o que a planilha e o modelo devem controlar). Use none se for só uma explicação ou uma pergunta geral. Campo arg: use "" quando não houver. Para planilhas, use exatamente um dos nomes listados abaixo, quando existir.
 A tela em que a pessoa está aparece no fim destas instruções. Use essa informação só se ajudar a responder, sem repetir o nome da tela na resposta.
-Campo target: o elemento da tela que mostra a resposta, para a Cápsula apontar. Escolha um destes valores: home-create, home-explore, home-recent, home-tour, home-pill, brand, sidebar-library, model-grid, file-drop, present-btn, speed, ig-ai, ig-play, ig-mascot, crm-form, assist. Use none se nenhum servir. Faça a resposta curta: ela aparece num balão ao lado do elemento.
+Campo target: o elemento da tela que mostra a resposta, para a Cápsula apontar. Escolha um destes valores: home-create, home-explore, home-recent, home-tour, home-pill, brand, sidebar-library, model-grid, file-drop, present-btn, speed, ig-ai, ig-play, ig-mascot, crm-form, assist. Use none se nenhum servir, e sempre none em perguntas gerais (fora do sistema). Quando escolher um elemento, faça a resposta curta: ela aparece num balão ao lado dele.
 TXT;
 
 /** Dados reais da conta para a Cápsula responder: planilhas com pendências, equipes e itens salvos. */
@@ -674,6 +681,55 @@ Campos:
 - intro: uma frase curta em português explicando o que será mostrado, sem números.
 Use só nomes de colunas da lista.
 TXT;
+// Montar com a IA (Nova análise): a IA desenha a planilha e o modelo; o navegador gera as linhas de exemplo
+const PLAN_SCHEMA = [
+    'type' => 'object',
+    'properties' => [
+        'name'    => ['type' => 'string'],
+        'summary' => ['type' => 'string'],
+        'columns' => ['type' => 'array', 'items' => [
+            'type' => 'object',
+            'properties' => [
+                'name'     => ['type' => 'string'],
+                'kind'     => ['type' => 'string', 'enum' => ['id', 'date', 'category', 'number', 'text']],
+                'options'  => ['type' => 'array', 'items' => [
+                    'type' => 'object',
+                    'properties' => ['label' => ['type' => 'string'], 'weight' => ['type' => 'number']],
+                    'required' => ['label', 'weight'],
+                ]],
+                'min'      => ['type' => 'number'],
+                'max'      => ['type' => 'number'],
+                'decimals' => ['type' => 'integer'],
+                'prefix'   => ['type' => 'string'],
+                'examples' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'field'    => ['type' => 'boolean'],
+                'hint'     => ['type' => 'string'],
+            ],
+            'required' => ['name', 'kind', 'options', 'min', 'max', 'decimals', 'prefix', 'examples', 'field', 'hint'],
+        ]],
+        'tips'    => ['type' => 'array', 'items' => ['type' => 'string']],
+    ],
+    'required' => ['name', 'summary', 'columns', 'tips'],
+];
+const PLAN_SYSTEM = <<<TXT
+Você é um analista de dados que monta planilhas de controle e modelos de análise para o acredite.se, em português do Brasil.
+A pessoa descreve o que quer acompanhar. Você devolve a planilha ideal (colunas) e quais colunas viram campos do modelo de análise.
+O sistema mostra, para cada campo do modelo, um painel com a contagem e o percentual de cada categoria, com filtros e comparação por período.
+Responda só com o JSON pedido. Regras:
+- name: nome curto do modelo (até 30 caracteres), ex.: "Não conformidades".
+- summary: 1 ou 2 frases dizendo o que a planilha controla e que perguntas ela responde.
+- columns: de 5 a 10 colunas, na ordem em que ficariam na planilha. Nomes curtos (até 24 caracteres), sem unidades no nome quando der.
+  kind "id": código de registro; prefix é o começo do código (ex.: "NC-"). Use no máximo uma coluna id, como primeira coluna.
+  kind "date": data do registro. Inclua uma coluna de data sempre que fizer sentido, para comparar períodos.
+  kind "category": valores de uma lista fechada. options: de 3 a 8 valores realistas, com weight (peso de 1 a 10) para gerar exemplos com distribuição verossímil.
+  kind "number": número; min, max e decimals (0, 1 ou 2) realistas; prefix "R$ " para dinheiro.
+  kind "text": texto livre (descrição, observação); examples: de 3 a 6 exemplos curtos e realistas.
+  Em colunas que não usam options, examples, min, max ou prefix, mande lista vazia, 0 ou "".
+  field: true nas colunas "category" que devem virar campos do modelo (de 2 a 6, as mais importantes para análise). false nas outras.
+  hint: uma frase curta explicando o que preencher na coluna.
+- tips: de 2 a 4 dicas curtas para manter a planilha bem preenchida (ex.: usar sempre a mesma grafia das categorias).
+TXT;
+
 const SUMMARY_SYSTEM = <<<TXT
 Você escreve o resumo de um painel de dados para um relatório, em português do Brasil.
 Escreva 2 ou 3 frases curtas e diretas, com os pontos mais importantes: o maior destaque, metas fora do verde e mudanças grandes em relação ao período anterior, quando houver.
@@ -750,9 +806,10 @@ case 'assist':
     $b = body();
     $screen = str($b, 'screen', 40);
     $clean = [];
-    foreach (array_slice(is_array($b['messages'] ?? null) ? $b['messages'] : [], -8) as $m) {
+    // Últimas 12 mensagens; perguntas gerais podem ser longas (um texto para revisar, por exemplo)
+    foreach (array_slice(is_array($b['messages'] ?? null) ? $b['messages'] : [], -12) as $m) {
         $role = is_array($m) ? (string)($m['role'] ?? '') : '';
-        $text = is_array($m) ? mb_substr(trim((string)($m['content'] ?? '')), 0, 800) : '';
+        $text = is_array($m) ? mb_substr(trim((string)($m['content'] ?? '')), 0, 3000) : '';
         if (in_array($role, ['user', 'assistant'], true) && $text !== '') $clean[] = ['role' => $role, 'content' => $text];
     }
     if (!$clean || $clean[count($clean) - 1]['role'] !== 'user') fail('Escreva sua pergunta.');
@@ -773,7 +830,7 @@ case 'assist':
     $system = ASSIST_SYSTEM . assistContexto($uid)
         . "\n\nBase de conhecimento:\n" . knowledgeFor($lastQ, $asked) . "\nTela em que a pessoa está agora: " . ($screen !== '' ? $screen : 'não informada') . '.'
         . ($sheetNames ? "\nPlanilhas do CRM: " . implode(' | ', $sheetNames) . '.' : "\nPlanilhas do CRM: nenhuma informada.");
-    $out = aiChat(ASSIST_SCHEMA, array_merge([['role' => 'system', 'content' => $system]], $clean), 0.3, 120);
+    $out = aiChat(ASSIST_SCHEMA, array_merge([['role' => 'system', 'content' => $system]], $clean), 0.4, 120);
     if (!is_array($out)) fail('A Cápsula não entendeu. Tente perguntar de outro jeito.', 502);
     $action = in_array($out['action'] ?? '', ASSIST_TARGETS, true) ? $out['action'] : 'none';
     // Pergunta que cita uma página sempre ganha o botão para abri-la
@@ -782,12 +839,16 @@ case 'assist':
     if ($action === 'admin' && !(int)($user['is_admin'] ?? 0)) $action = 'none';
     $target = array_key_exists($out['target'] ?? '', ASSIST_ANCHORS) ? $out['target'] : null;
     $command = in_array($out['command'] ?? '', ASSIST_COMMANDS, true) ? $out['command'] : 'none';
-    $arg = mb_substr(trim((string)($out['arg'] ?? '')), 0, 60);
-    $reply = mb_substr(trim((string)($out['reply'] ?? '')), 0, 900);
+    $arg = mb_substr(trim((string)($out['arg'] ?? '')), 0, $command === 'analysis_build' ? 400 : 60);
+    $reply = mb_substr(trim((string)($out['reply'] ?? '')), 0, 6000);
     // A tela mostra texto simples: tira negrito/itálico/código em markdown (**Equipes** → Equipes)
     $reply = preg_replace(['/\*\*(.+?)\*\*/su', '/__(.+?)__/su', '/`([^`]+)`/u', '/^#{1,6}\s+/mu'], '$1', $reply);
     // Pedidos comuns têm prioridade na regra fixa (o modelo pequeno erra o nome e o comando às vezes)
     [$inferred, $inferredArg] = assistInfer($clean[count($clean) - 1]['content'], $sheetNames);
+    // Filtros e exportação do CRM pela regra fixa só valem com o CRM aberto: fora dele, palavras como
+    // "aberta" ou "excel" aparecem em perguntas gerais (ex.: uma fórmula para contar status "Aberta")
+    $crmOpen = mb_stripos($screen, 'crm') !== false;
+    if (!$crmOpen && preg_match('/^crm_(filter_|export_)/', $inferred)) $inferred = 'none';
     if ($inferred !== 'none') {
         $command = $inferred;
         $arg = $inferredArg;
@@ -865,6 +926,64 @@ case 'ask':
         'date'    => $dateCol ? ['column' => $dateCol['name'], 'from' => $from, 'to' => $to] : null,
         'order'   => ($out['order'] ?? '') === 'asc' ? 'asc' : 'desc',
         'limit'   => max(1, min(20, (int)($out['limit'] ?? 10) ?: 10)),
+    ]]);
+
+case 'plan_sheet':
+    // Montar com a IA: colunas da planilha + campos do modelo. Tudo é conferido antes de voltar ao navegador.
+    requireMethod('POST');
+    $prompt = str(body(), 'prompt', 1200);
+    if (mb_strlen($prompt) < 5) fail('Descreva o que você quer acompanhar na planilha.');
+    $out = askAi(PLAN_SCHEMA, PLAN_SYSTEM, aiPrompt($prompt));
+    $cols = [];
+    $seen = [];
+    $hasId = false;
+    foreach (array_slice(arr($out['columns'] ?? null), 0, 12) as $c) {
+        if (!is_array($c)) continue;
+        $name = txt($c['name'] ?? '', 40);
+        $key = mb_strtolower($name);
+        if ($name === '' || isset($seen[$key])) continue;
+        $kind = in_array($c['kind'] ?? '', ['id', 'date', 'category', 'number', 'text'], true) ? $c['kind'] : 'text';
+        if ($kind === 'id' && $hasId) $kind = 'text';
+        $col = ['name' => $name, 'kind' => $kind, 'hint' => txt($c['hint'] ?? '', 140), 'field' => false];
+        if ($kind === 'id') { $hasId = true; $col['prefix'] = txt($c['prefix'] ?? '', 8); }
+        if ($kind === 'category') {
+            $opts = [];
+            foreach (array_slice(arr($c['options'] ?? null), 0, 10) as $o) {
+                $label = is_array($o) ? txt($o['label'] ?? '', 40) : txt($o, 40);
+                if ($label === '' || isset($opts[mb_strtolower($label)])) continue;
+                $opts[mb_strtolower($label)] = ['label' => $label, 'weight' => max(1, min(10, num(is_array($o) ? ($o['weight'] ?? 5) : 5)))];
+            }
+            if (count($opts) < 2) { $kind = $col['kind'] = 'text'; }
+            else { $col['options'] = array_values($opts); $col['field'] = !empty($c['field']); }
+        }
+        if ($kind === 'number') {
+            $min = num($c['min'] ?? 0); $max = num($c['max'] ?? 100);
+            if ($max <= $min) $max = $min + 100;
+            $col += ['min' => $min, 'max' => $max, 'decimals' => max(0, min(2, (int)($c['decimals'] ?? 0))), 'prefix' => txt($c['prefix'] ?? '', 4)];
+        }
+        if ($kind === 'text') {
+            $ex = [];
+            foreach (array_slice(arr($c['examples'] ?? null), 0, 6) as $e) { $e = txt($e, 80); if ($e !== '') $ex[] = $e; }
+            $col['examples'] = $ex ?: ['—'];
+        }
+        $seen[$key] = true;
+        $cols[] = $col;
+    }
+    if (count($cols) < 2) fail('A IA não conseguiu montar a planilha. Descreva com mais detalhes.', 502);
+    // Pelo menos um campo no modelo: as primeiras colunas de categoria, se a IA não marcou nenhuma
+    $fields = array_filter($cols, fn($c) => $c['field']);
+    if (!$fields) {
+        $n = 0;
+        foreach ($cols as &$c) if ($c['kind'] === 'category' && $n < 4) { $c['field'] = true; $n++; }
+        unset($c);
+    }
+    $tips = [];
+    foreach (array_slice(arr($out['tips'] ?? null), 0, 4) as $t) { $t = txt($t, 160); if ($t !== '') $tips[] = $t; }
+    respond(['plan' => [
+        'name'    => txt($out['name'] ?? '', 40) ?: 'Novo modelo',
+        'summary' => txt($out['summary'] ?? '', 300),
+        'columns' => $cols,
+        'tips'    => $tips,
     ]]);
 
 case 'summary':

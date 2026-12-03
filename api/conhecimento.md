@@ -8,9 +8,9 @@ A cada pergunta, api/ai.php escolhe as seções mais parecidas com a pergunta e 
 ## Navegação: como chegar em cada tela
 palavras: onde fica, onde encontro, como chego, abrir, acessar, ir para, menu, voltar, navegar, tela, página, módulo, início
 Depois do login o sistema abre na tela Início. Ela tem a faixa "Olá", o botão Ver tutorial, a seção Criar (cartões Nova análise, Novo infográfico e Nova planilha no CRM) e a seção Explorar (cartões Biblioteca, Equipes, Configurações, Minha Cápsula e, só para administradores, Administração), além de Lembretes do CRM e Recentes (com Ver tudo).
-Os módulos (Equipes, CRM de planilhas, Criar infográfico, Administração, Minha Cápsula) abrem por cima, com o botão Voltar no canto superior esquerdo; Voltar ou Esc levam de volta ao Início.
-As telas de análise (Modelos/Nova análise, Biblioteca, Configurações e o painel da planilha) têm um menu lateral à esquerda com Início, Modelos, Biblioteca, Criar infográfico, CRM de planilhas, Equipes, Configurações e Administração (só administradores), e embaixo o nome da pessoa e Sair da conta.
-Clicar no logotipo acredite.se no topo também volta ao Início. Não existe menu superior.
+Em todas as telas há um menu lateral à esquerda, em três grupos: Trabalho (Início, Nova análise, Criar infográfico, CRM de planilhas, Biblioteca), Organização (Equipes e, só para administradores, Administração) e Conta (Configurações e Minha Cápsula). Embaixo ficam o nome da pessoa e Sair da conta. A tela aberta fica marcada no menu. No celular o menu lateral não aparece: use os cartões da tela Início.
+Os módulos também têm o botão Voltar no canto superior esquerdo; Voltar ou Esc levam de volta ao Início. O cabeçalho mostra o caminho, como "Acredite.se / CRM de planilhas".
+Clicar no logotipo acredite.se no menu também volta ao Início. Não existe menu superior.
 
 ## Conta: entrar, criar conta, sair e senha
 palavras: login, entrar, criar conta, cadastro, cadastrar, senha, esqueci, recuperar, redefinir, trocar senha, mudar senha, sair, logout, conta, e-mail, código
@@ -22,10 +22,17 @@ Sair: no menu lateral, clique em Sair da conta. A sessão também termina sozinh
 
 ## Nova análise: enviar uma planilha
 palavras: nova análise, analisar, planilha, enviar, carregar, arquivo, excel, xlsx, xls, csv, upload, arrastar, modelo de análise, exemplo, google sheets, sheets, link
-Abra Nova análise (cartão no Início ou Modelos no menu lateral). Primeiro escolha um Modelo de análise na grade; depois arraste o arquivo para "Arraste seu arquivo aqui" ou clique para escolher (.xlsx, .xls ou .csv). O painel abre em seguida.
+Abra Nova análise (cartão no Início ou Nova análise no menu lateral). Primeiro escolha um Modelo de análise na grade; depois arraste o arquivo para "Arraste seu arquivo aqui" ou clique para escolher (.xlsx, .xls ou .csv). O painel abre em seguida.
 Importar do Google Sheets: cole o link da planilha; ela precisa estar com acesso "Qualquer pessoa com o link" para leitura.
 Carregar exemplo: abre uma planilha de exemplo para ver como funciona.
 O modelo pronto "Breno" analisa os campos Módulo, Origem, Esfera e Status. Datas no formato dd/mm/aaaa são reconhecidas.
+
+## Montar com a IA: criar planilha e modelo do zero
+palavras: montar com a ia, criar planilha, montar planilha, planilha de controle, planilha modelo, template, não tenho planilha, sugerir colunas, colunas, criar modelo com ia, dados de exemplo, baixar planilha, planilha vazia, instruções
+Para quem ainda não tem planilha nem modelo. Em Nova análise, no quadro Montar com a IA, descreva o que quer acompanhar (ex.: "não conformidades por setor, gravidade e status") ou clique numa ideia pronta (Não conformidades, Satisfação, Auditorias, Treinamentos) e clique em Montar planilha e modelo.
+A IA mostra uma tabela com as colunas sugeridas: Tipo (Código, Data, Categoria, Número ou Texto), os valores de cada coluna e a coluna Campo do modelo. Só colunas de Categoria podem ser campos; marque ou desmarque à vontade. O Nome do modelo pode ser editado.
+Botões: Criar modelo e abrir com dados de exemplo (cria o modelo e abre o painel com 150 linhas fictícias, para ver como fica), Só criar o modelo (depois é só enviar a planilha real), Baixar planilha vazia e Baixar com exemplos (arquivos .xlsx com a aba Dados e a aba Instruções, que explica cada coluna e os valores aceitos).
+Também dá para pedir à Cápsula: "me ajuda a criar uma planilha para controlar auditorias".
 
 ## Modelos de análise: criar e editar
 palavras: modelo, criar modelo, novo modelo, editar modelo, campos, campos prioritários, sugeridos, salvar modelo, modelo personalizado, modelo da equipe
@@ -140,8 +147,8 @@ Na tela Início, a cápsula da faixa pode ser arrastada; um toque faz ela pular 
 
 ## Cápsula assistente: o que ela faz
 palavras: cápsula, assistente, ajuda, conversar, perguntar, o que você faz, comandos, mostrar na tela, entendi
-A Cápsula fica no canto inferior direito, em todas as telas. Ela explica o sistema e, quando a pergunta cita uma página, caminha até o botão dessa página na tela atual e o destaca; Entendi ou Esc fecham o balão.
-Ela também faz algumas ações quando você pede: abrir uma planilha do CRM, criar planilha em branco, filtrar atrasadas, em aberto ou concluídas, tirar filtros, baixar o Excel, gerar infográfico ou apresentação da planilha, excluir planilha ou coluna (sempre com confirmação) e apresentar a análise aberta.
+A Cápsula fica no canto inferior direito, em todas as telas. Ela responde qualquer pergunta (sobre o sistema ou não: fórmulas de Excel, textos, qualidade e acreditação, conhecimento geral). Quando a pergunta cita uma página do sistema, ela caminha até o botão dessa página e o destaca; Entendi ou Esc fecham o balão.
+Ela também faz algumas ações quando você pede: montar uma planilha e um modelo de análise (abre a Nova análise e usa o Montar com a IA), abrir uma planilha do CRM, criar planilha em branco no CRM, filtrar atrasadas, em aberto ou concluídas, tirar filtros, baixar o Excel, gerar infográfico ou apresentação da planilha, excluir planilha ou coluna (sempre com confirmação) e apresentar a análise aberta.
 Cada pessoa pode fazer até 60 perguntas por hora. Se aparecer "IA indisponível", espere alguns instantes: o plano grátis da IA tem limite por minuto.
 
 ## Tutorial
