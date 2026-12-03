@@ -4170,11 +4170,21 @@ function homeRender(){
   document.querySelector('#home-page [data-home="admin"]').hidden=!(currentUser&&currentUser.isAdmin);
   const entries=loadLibraryEntries();
   const models=MODELS.filter(m=>m.available).length;
+  // Data por extenso no topo ("quinta-feira, 3 de dezembro")
+  const hoje=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+  document.querySelector('#home-page .home-eyebrow').textContent=hoje;
+  // Faixa de métricas: número grande + rótulo + um detalhe real embaixo
+  const pres=entries.filter(e=>e.presentation).length;
+  const last=entries.reduce((m,e)=>Math.max(m,+new Date(e.date)||0),0);
+  const custom=MODELS.filter(m=>m.id.startsWith('custom_')).length;
+  const invites=(typeof myInvites!=='undefined'&&myInvites)?myInvites.length:0;
+  const plural=(n,um,varios)=>`${n} ${n===1?um:varios}`;
   document.getElementById('home-stats').innerHTML=[
-    [entries.length,entries.length===1?'item salvo':'itens salvos'],
-    [myTeams.length,myTeams.length===1?'equipe':'equipes'],
-    [models,models===1?'modelo disponível':'modelos disponíveis'],
-  ].map(([n,label])=>`<span class="home-stat"><b>${n}</b>${label}</span>`).join('');
+    [entries.length,entries.length===1?'Item salvo':'Itens salvos',last?`Último em ${new Date(last).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}`:'Nenhum ainda'],
+    [pres,pres===1?'Apresentação':'Apresentações',plural(entries.length-pres,'infográfico','infográficos')],
+    [myTeams.length,myTeams.length===1?'Equipe':'Equipes',invites?plural(invites,'convite pendente','convites pendentes'):'Sem convites pendentes'],
+    [models,models===1?'Modelo de análise':'Modelos de análise',custom?plural(custom,'personalizado','personalizados'):'Só os padrões'],
+  ].map(([n,label,sub])=>`<span class="home-stat"><b>${n}</b><span>${label}</span><small>${sub}</small></span>`).join('');
   const recent=entries.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,4);
   const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 17v-4M12 17V8M17 17v-6"/></svg>';
   document.getElementById('home-recent').innerHTML=recent.length
@@ -6781,3 +6791,80 @@ document.getElementById('crm-page').addEventListener('keydown',e=>{if(e.key==='E
 document.querySelector('#crm-page [data-close-page]').addEventListener('click',crmCloseDrawer);
 document.getElementById('sidebar-crm-btn').addEventListener('click',openCrmPage);
 document.getElementById('menu-crm-btn').addEventListener('click',openCrmPage);
+
+// ── Menu lateral global ───────────────────────────────────────────
+// O menu da tela de Modelos virou o menu de todas as telas. Cada item fecha o que
+// estiver aberto (telas sobrepostas e telas cheias) e abre o módulo pedido.
+(function(){
+  const rail=document.getElementById('app-rail');
+  if(!rail)return;
+  const ITEM_ACTION={
+    'sidebar-home-btn':'home','sidebar-models-btn':'models','sidebar-ig-btn':'ig',
+    'sidebar-crm-btn':'crm','sidebar-library-btn':'library','sidebar-teams-btn':'teams',
+    'sidebar-admin-btn':'admin','sidebar-settings-btn':'settings','sidebar-capsule-btn':'capsule'
+  };
+  const SCREENS=['upload-screen','dashboard-screen','create-screen','library-screen','settings-screen'];
+  // Tela visível → item do menu marcado
+  const VIEW_ITEM={
+    'home-page':'sidebar-home-btn','ig-page':'sidebar-ig-btn','crm-page':'sidebar-crm-btn',
+    'teams-page':'sidebar-teams-btn','admin-page':'sidebar-admin-btn','avatar-page':'sidebar-capsule-btn',
+    'upload-screen':'sidebar-models-btn','dashboard-screen':'sidebar-models-btn','create-screen':'sidebar-models-btn',
+    'library-screen':'sidebar-library-btn','settings-screen':'sidebar-settings-btn'
+  };
+  function railGo(action){
+    if(typeof igFlushSave==='function')igFlushSave();
+    homeOpening=true;
+    document.querySelectorAll('.page-overlay:not([hidden])').forEach(p=>closePage(p));
+    homeOpening=false;
+    if(action==='home'){SCREENS.forEach(id=>{document.getElementById(id).style.display='none';});openHome();return;}
+    // A análise aberta continua em memória: "Nova análise" volta para a lista de modelos
+    SCREENS.forEach(id=>{document.getElementById(id).style.display='none';});
+    HOME_ACTIONS[action]();
+  }
+  // Fase de captura: roda antes dos cliques antigos de cada botão e os substitui
+  rail.addEventListener('click',e=>{
+    const item=e.target.closest('.sidebar-nav-item');
+    if(!item||!ITEM_ACTION[item.id])return;
+    e.stopPropagation();e.preventDefault();
+    railGo(ITEM_ACTION[item.id]);
+  },true);
+
+  function currentView(){
+    const ov=[...document.querySelectorAll('.page-overlay:not([hidden])')].pop();
+    if(ov)return ov.id;
+    return SCREENS.find(id=>document.getElementById(id).style.display==='flex')||'';
+  }
+  const authShown=()=>['login-screen','register-screen','forgot-screen'].some(id=>{
+    const el=document.getElementById(id);return el&&el.classList.contains('show');
+  });
+  let lastUser=null;
+  function railSync(){
+    const on=!!currentUser&&!authShown();
+    document.body.classList.toggle('rail-on',on);
+    if(!on)return;
+    if(lastUser!==currentUser){
+      lastUser=currentUser;
+      const name=currentUser.name||'Usuário';
+      document.getElementById('sidebar-user-name').textContent=name;
+      document.getElementById('sidebar-user-email').textContent=currentUser.email||'';
+      document.getElementById('sidebar-avatar').textContent=name.split(/\s+/).filter(Boolean).map(w=>w[0]).join('').toUpperCase().slice(0,2)||'U';
+      document.getElementById('sidebar-admin-btn').hidden=!currentUser.isAdmin;
+    }
+    const active=VIEW_ITEM[currentView()];
+    rail.querySelectorAll('.sidebar-nav-item').forEach(b=>{
+      const on=b.id===active;
+      b.classList.toggle('active',on);
+      if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+    });
+    const n=(typeof loadLibraryEntries==='function')?loadLibraryEntries().length:0;
+    document.getElementById('rail-lib-count').textContent=n?String(n):'';
+  }
+  let queued=false;
+  const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;railSync();});};
+  // Observa só as telas (não a página inteira), para não pesar no editor de infográficos
+  const mo=new MutationObserver(schedule);
+  [...document.querySelectorAll('.page-overlay'),...SCREENS.map(id=>document.getElementById(id)),
+   ...['login-screen','register-screen','forgot-screen'].map(id=>document.getElementById(id))]
+    .filter(Boolean).forEach(el=>mo.observe(el,{attributes:true,attributeFilter:['hidden','style','class']}));
+  schedule();
+})();
