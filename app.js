@@ -726,7 +726,7 @@ function autoSaveInfographic(){
 const SECTION_NAMES={kpi:'Indicadores',ask:'Pergunte aos dados',panels:'Quadros',time:'Evolução no tempo',cross:'Cruzamento',obs:'Análise automática'};
 const DISP_DEFAULT={sections:['kpi','ask','panels','time','cross','obs'],hidden:[],cols:'auto',density:'normal',values:'both',charts:{},mascot:true,anim:true};
 const PRES_DEFAULT={title:'',subtitle:'',slides:{cover:true,fields:true,time:true,cross:true,obs:true},hiddenFields:[],
-  chart:'cards',perSlide:8,values:'both',theme:'',accent:'',logo:true,mascot:true,auto:0};
+  chart:'cards',perSlide:8,values:'both',theme:'',accent:'',logo:true,mascot:true,mascotStyle:'carry',auto:0};
 let dispCfg=structuredClone(DISP_DEFAULT),presCfg=structuredClone(PRES_DEFAULT),lookModelId=null;
 function lookKey(id){return 'acredite.look:'+(id||'');}
 function mergeLook(saved){
@@ -1601,6 +1601,7 @@ function lookFrom(data){
   if(![5,8,12].includes(+L.perSlide))L.perSlide=8;
   if(!['both','pct','n'].includes(L.values))L.values='both';
   if(![0,5,10,20].includes(+L.auto))L.auto=0;
+  if(!['carry','point','draw','drop','spotlight','mix'].includes(L.mascotStyle))L.mascotStyle='carry';
   return L;
 }
 // Valor de uma categoria conforme a escolha: percentual, quantidade ou os dois
@@ -4090,7 +4091,6 @@ function avatarRender(){
     }).join('')}</div>`;
   }).join('');
   document.getElementById('avatar-notes').innerHTML=avatarNotes(cfg).map(t=>`<p>${esc(t)}</p>`).join('');
-  avatarAnimsRender();
 }
 let avatarTab='corpo';
 function avatarOpen(){
@@ -6438,7 +6438,7 @@ function mascotDropSpot(r){
 // Coreografia: o mascote entra, leva cada bloco até o lugar dele e pula sobre o maior gráfico do grupo.
 // host = elemento posicionado onde o mascote anda; w/h = tamanho do host.
 // exit = true: o mascote sai no fim (página de modelos). Senão fica parado no último lugar.
-async function mascotRun({host,items,w,h,exit=false,pace=1}){
+async function mascotRun({host,items,w,h,exit=false,pace=1,style='carry'}){
   const run=++igMascotSeq;
   // Velocidade da barra global: quanto mais rápida, menor o tempo de cada passo.
   // pace < 1 acelera quando há muitos blocos (ex.: slide com 8 cartões).
@@ -6460,6 +6460,20 @@ async function mascotRun({host,items,w,h,exit=false,pace=1}){
   // Interrompida (outra animação começou, slide trocou, tela fechou): o que faltava aparece na hora
   const reveal=()=>{groups.flat().forEach(it=>{if(it.node){it.node.classList.remove('mascot-carried');it.node.style.opacity='';}});if(m.isConnected&&run!==igMascotSeq)m.remove();};
   const at=p=>`translate(${p.x}px,${p.y}px)`;
+  // Outros jeitos de apresentar (Personalizar → Apresentação → Como a Cápsula apresenta)
+  if(style==='mix')style=capPick(['carry','point','draw','drop','spotlight']);
+  if(style!=='carry'&&MASCOT_STYLES[style]){
+    const done=await MASCOT_STYLES[style]({host,w,h,roots,groups,m,body,alive,wait,at,speed});
+    if(!done||!alive())return reveal();
+    if(exit){
+      await capsulePlay(body,capPick(['wave','celebrate','spin']));
+      if(!alive())return reveal();
+      m.classList.add('leaving');
+      await wait(600);
+      m.remove();
+    }else body.classList.add('idle');
+    return;
+  }
   const TRIP=900;
   let cur={x:-IG_M.w-20,y:h*.72};
   m.style.transform=at(cur);
@@ -6538,7 +6552,8 @@ function presMascotRun(){
   }));
   // Muitos blocos: passo mais rápido (5 blocos no ritmo normal ≈ 15 s; 8 a 0,55 ≈ 13 s)
   const n=Math.min(items.length,8);
-  return mascotRun({host:slide,w:slide.clientWidth,h:slide.clientHeight,exit:true,items,pace:n>5?.55:n>3?.75:1});
+  const style=(presLook&&presLook.mascotStyle)||'carry';
+  return mascotRun({host:slide,w:slide.clientWidth,h:slide.clientHeight,exit:true,items,style,pace:n>5?.55:n>3?.75:1});
 }
 // Para o mascote de um slide antes de trocar de slide ou fechar a apresentação
 function presMascotStop(){
@@ -7562,7 +7577,9 @@ function lookRender(){
     <div class="lk-sec"><div class="lk-lbl">Cor de destaque</div>
       <div class="pe-swatches lk-sw"><button type="button" class="pe-sw lk-sw-none${P.accent?'':' on'}" data-lk="accent" data-v="" aria-label="Cor padrão">A</button>${SWATCH_COLORS.map(c=>`<button type="button" class="pe-sw${P.accent.toUpperCase()===c.toUpperCase()?' on':''}" data-lk="accent" data-v="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}</div></div>
     <div class="lk-sec"><div class="lk-lbl">Avanço automático</div>${lkSeg('auto',P.auto,[[0,'Desligado'],[5,'5 s'],[10,'10 s'],[20,'20 s']])}</div>
-    <div class="lk-sec">${lkChk('logo',P.logo,'Mostrar o logotipo acredite.se')}${lkChk('mascot',P.mascot,'Mostrar a Cápsula (mascote)')}</div>`;
+    <div class="lk-sec">${lkChk('logo',P.logo,'Mostrar o logotipo acredite.se')}${lkChk('mascot',P.mascot,'Mostrar a Cápsula (mascote)')}</div>
+    ${P.mascot?`<div class="lk-sec"><div class="lk-lbl">Como a Cápsula apresenta</div>
+      <div class="lk-styles">${Object.entries(MASCOT_STYLE_NAMES).map(([k,l])=>`<button type="button" class="lk-style${(P.mascotStyle||'carry')===k?' on':''}" data-lk="mstyle" data-v="${k}" aria-pressed="${(P.mascotStyle||'carry')===k}"><strong>${l}</strong><small>${MASCOT_STYLE_HELP[k]}</small></button>`).join('')}</div></div>`:''}`;
   d.innerHTML=`
     <div class="lk-head"><h2 id="lk-title">Personalizar</h2><span class="lk-model">Modelo ${esc(activeModel.name)}</span>
       <button type="button" class="lk-x" data-lk-close aria-label="Fechar">×</button></div>
@@ -7610,6 +7627,7 @@ function lookClick(e){
   else if(k==='theme')presCfg.theme=v;
   else if(k==='accent')presCfg.accent=v;
   else if(k==='auto')presCfg.auto=+v;
+  else if(k==='mstyle')presCfg.mascotStyle=v;
   lookApply();lookRender();
   lookDrawer().querySelector(`button[data-lk="${k}"][data-v="${v}"]`)?.focus();
 }
@@ -7629,7 +7647,7 @@ function lookChange(e){
   else if(k==='dmascot')dispCfg.mascot=t.checked;
   else if(k==='danim')dispCfg.anim=t.checked;
   else if(k==='logo')presCfg.logo=t.checked;
-  else if(k==='mascot')presCfg.mascot=t.checked;
+  else if(k==='mascot'){presCfg.mascot=t.checked;saveLook();lookRender();return;} // mostra/esconde os estilos
   else if(k==='ptitle')presCfg.title=t.value.slice(0,80);
   else if(k==='psub')presCfg.subtitle=t.value.slice(0,160);
   saveLook();
@@ -7692,19 +7710,6 @@ function capBurst(host,el,kind,n){
 }
 const capPick=list=>list[Math.floor(Math.random()*list.length)];
 
-// Página Minha Cápsula: botões para ver cada animação com a aparência escolhida
-function avatarAnimsRender(){
-  const big=document.getElementById('avatar-big');
-  if(!big||document.getElementById('avatar-anims'))return;
-  const box=document.createElement('div');
-  box.id='avatar-anims';box.className='avatar-anims';
-  box.innerHTML=`<div class="avatar-anims-lbl">Animações</div><div class="avatar-anims-btns">${Object.entries(CAP_ANIMS).map(([k,a])=>`<button type="button" class="ab-btn" data-cap-anim="${k}">${a.label}</button>`).join('')}</div>`;
-  big.insertAdjacentElement('afterend',box);
-  box.addEventListener('click',e=>{
-    const b=e.target.closest('[data-cap-anim]');
-    if(b)capsulePlay(document.getElementById('avatar-big'),b.dataset.capAnim);
-  });
-}
 // Cápsula do Início cochila depois de 40 s sem ninguém mexer na tela (acorda com qualquer toque)
 (function homeNap(){
   let t=null;
@@ -7722,3 +7727,134 @@ function avatarAnimsRender(){
   ['pointerdown','keydown','wheel'].forEach(ev=>addEventListener(ev,arm,{passive:true}));
   arm();
 })();
+// ── Jeitos de a Cápsula apresentar um slide ───────────────────────
+// Cada estilo recebe os blocos (roots, na ordem de leitura) e os grupos de cada um, já invisíveis,
+// e devolve true quando termina. Se algo interromper (slide trocou), devolve false e tudo aparece.
+const MASCOT_STYLE_NAMES={carry:'Carregar',point:'Apresentadora',draw:'Desenhar',drop:'Chuva',spotlight:'Holofote',mix:'Misturar'};
+const MASCOT_STYLE_HELP={
+  carry:'Leva cada bloco até o lugar e pula no gráfico.',
+  point:'Para ao lado de cada bloco e comenta o número num balão.',
+  draw:'Anda por cima do bloco e ele surge atrás dela.',
+  drop:'Os blocos caem do alto e quicam no lugar.',
+  spotlight:'A tela escurece e um foco de luz segue a Cápsula.',
+  mix:'Um estilo diferente a cada slide.',
+};
+// Anda até um ponto (o tempo depende da distância, entre 450 e 1000 ms)
+async function mascotWalk(c,from,to){
+  const d=Math.hypot(to.x-from.x,to.y-from.y),ms=Math.max(450,Math.min(1000,d*1.6));
+  c.body.classList.add('walk');
+  const a=c.m.animate([{transform:c.at(from)},{transform:c.at(to)}],{duration:ms*c.speed,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
+  await c.wait(ms);
+  a.cancel();c.m.style.transform=c.at(to);c.body.classList.remove('walk');
+  return to;
+}
+const mascotShow=(group)=>group.forEach(it=>{if(it.node){it.node.style.opacity='1';}});
+// Texto curto de um bloco para o balão da apresentadora ("36,9% · Produção")
+function mascotLabel(node){
+  const lines=(node.innerText||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  const num=lines.find(s=>/\d/.test(s)&&s.length<=14);
+  // A linha logo depois do número é a categoria ("Produção"); senão, o primeiro texto curto
+  const after=num?lines[lines.indexOf(num)+1]:'';
+  const word=after&&!/^\d/.test(after)&&after.length<=28?after:lines.find(s=>s!==num&&!/^\d/.test(s)&&s.length<=28);
+  return [num,word].filter(Boolean).join(' · ').slice(0,40)||'Olha isso!';
+}
+function mascotSay(c,text){
+  const b=document.createElement('div');
+  b.className='mascot-say';b.textContent=text;
+  c.m.appendChild(b);
+  return ()=>b.remove();
+}
+const MASCOT_STYLES={
+  // Apresentadora: para ao lado de cada bloco, ele aparece com destaque e ela comenta num balão
+  async point(c){
+    let cur={x:-IG_M.w-20,y:c.h*.72};c.m.style.transform=c.at(cur);
+    for(let k=0;k<c.roots.length;k++){
+      if(!c.alive())return false;
+      cur=await mascotWalk(c,cur,mascotDropSpot(c.roots[k].box));
+      if(!c.alive())return false;
+      capsulePlay(c.body,'nod');
+      c.groups[k].forEach(it=>{if(!it.node)return;it.node.style.opacity='1';
+        it.node.animate([{opacity:0,transform:'scale(.9)'},{opacity:1,transform:'scale(1.04)',offset:.7},{opacity:1,transform:'none'}],{duration:480*c.speed,easing:'ease-out'});});
+      const root=c.roots[k].node;
+      if(root){root.classList.add('mascot-spot');setTimeout(()=>root.classList.remove('mascot-spot'),1300*c.speed);}
+      const hide=mascotSay(c,root?mascotLabel(root):'');
+      await c.wait(1400);
+      hide();
+    }
+    return true;
+  },
+  // Desenhar: anda por cima do bloco, da esquerda para a direita, e ele vai surgindo atrás dela
+  async draw(c){
+    let cur={x:-IG_M.w-20,y:c.h*.72};c.m.style.transform=c.at(cur);
+    for(let k=0;k<c.roots.length;k++){
+      if(!c.alive())return false;
+      const b=c.roots[k].box,y=Math.max(0,b.y-IG_M.h+10);
+      cur=await mascotWalk(c,cur,{x:b.x-IG_M.w/2,y});
+      if(!c.alive())return false;
+      const end={x:b.x+b.w-IG_M.w/2,y},ms=Math.max(700,Math.min(1600,b.w*2));
+      c.groups[k].forEach(it=>{if(!it.node)return;it.node.style.opacity='1';
+        it.node.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],{duration:ms*c.speed,easing:'linear',fill:'backwards'});});
+      c.body.classList.add('walk');
+      const a=c.m.animate([{transform:c.at(cur)},{transform:c.at(end)}],{duration:ms*c.speed,easing:'linear',fill:'forwards'});
+      await c.wait(ms);
+      a.cancel();c.m.style.transform=c.at(end);c.body.classList.remove('walk');cur=end;
+      if(!c.alive())return false;
+      await capsulePlay(c.body,'jump');
+    }
+    return true;
+  },
+  // Chuva: cada bloco cai do alto e quica no lugar; a Cápsula espera ao lado e reage
+  async drop(c){
+    let cur={x:-IG_M.w-20,y:c.h*.72};c.m.style.transform=c.at(cur);
+    for(let k=0;k<c.roots.length;k++){
+      if(!c.alive())return false;
+      const b=c.roots[k].box;
+      cur=await mascotWalk(c,cur,mascotDropSpot(b));
+      if(!c.alive())return false;
+      const fall=-(b.y+b.h+40);
+      c.groups[k].forEach(it=>{if(!it.node)return;it.node.style.opacity='1';
+        it.node.animate([{transform:`translateY(${fall}px)`},{transform:'translateY(0)',offset:.6},{transform:'translateY(-14px)',offset:.75},{transform:'translateY(0)',offset:.88},{transform:'translateY(-4px)',offset:.94},{transform:'translateY(0)'}],{duration:900*c.speed,easing:'ease-in',fill:'backwards'});});
+      await c.wait(560);
+      if(!c.alive())return false;
+      await capsulePlay(c.body,k===c.roots.length-1?'celebrate':'jump');
+    }
+    return true;
+  },
+  // Holofote: a tela escurece e um foco de luz segue a Cápsula de bloco em bloco
+  async spotlight(c){
+    c.groups.forEach(mascotShow);
+    const dark=document.createElement('div');
+    dark.className='mascot-dark';
+    c.host.appendChild(dark);
+    const setSpot=(x,y,r)=>{dark.style.setProperty('--sx',x+'px');dark.style.setProperty('--sy',y+'px');dark.style.setProperty('--sr',r+'px');};
+    let spot={x:-80,y:c.h*.72,r:40};setSpot(spot.x,spot.y,spot.r);
+    // Move o foco suavemente (sem @property: interpola no JavaScript)
+    const tween=(to,ms)=>new Promise(res=>{
+      const from={...spot},t0=performance.now(),dur=ms*c.speed;
+      const step=now=>{
+        if(!c.alive()){res();return;}
+        const t=Math.min(1,(now-t0)/dur),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+        spot={x:from.x+(to.x-from.x)*e,y:from.y+(to.y-from.y)*e,r:from.r+(to.r-from.r)*e};
+        setSpot(spot.x,spot.y,spot.r);
+        t<1?requestAnimationFrame(step):res();
+      };
+      requestAnimationFrame(step);
+    });
+    let cur={x:-IG_M.w-20,y:c.h*.72};c.m.style.transform=c.at(cur);
+    try{
+      for(let k=0;k<c.roots.length;k++){
+        if(!c.alive())return false;
+        const b=c.roots[k].box,pe=mascotDropSpot(b);
+        const target={x:b.x+b.w/2,y:b.y+b.h/2,r:Math.max(b.w,b.h)/2+26};
+        await Promise.all([mascotWalk(c,cur,pe),tween(target,800)]);
+        cur=pe;
+        if(!c.alive())return false;
+        capsulePlay(c.body,'nod');
+        await c.wait(1100);
+      }
+      // Acende a luz de novo
+      await tween({x:c.w/2,y:c.h/2,r:Math.hypot(c.w,c.h)},700);
+      return true;
+    }finally{dark.remove();}
+  },
+};

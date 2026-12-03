@@ -98,6 +98,7 @@ function cleanLook($l): ?array {
         'accent'       => preg_match('/^#[0-9a-fA-F]{6}$/', $accent) ? $accent : '',
         'logo'         => !isset($l['logo']) || !empty($l['logo']),
         'mascot'       => !isset($l['mascot']) || !empty($l['mascot']),
+        'mascotStyle'  => $pick($l['mascotStyle'] ?? '', ['carry', 'point', 'draw', 'drop', 'spotlight', 'mix'], 'carry'),
         'auto'         => $pick((int)($l['auto'] ?? 0), [0, 5, 10, 20], 0),
     ];
 }
