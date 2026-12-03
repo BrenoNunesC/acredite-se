@@ -3808,8 +3808,12 @@ const CAPSULE_HAT={none:'Sem chapéu',cartola:'Cartola',bone:'Boné',coroa:'Coro
 const CAPSULE_MUSTACHE={none:'Sem bigode',simples:'Simples',fino:'Fino',curvado:'Curvado',guidao:'Guidão',grosso:'Grosso',barba:'Barba',cavanhaque:'Cavanhaque'};
 const CAPSULE_MUSTACHE_COLORS={'#111827':'Preto','#78350F':'Castanho','#F59E0B':'Dourado','#9CA3AF':'Grisalho','#DC2626':'Vermelho','#7C3AED':'Roxo','#3B82F6':'Azul'};
 const CAPSULE_HALO={'#FFFFFF':'Branco','#FBBF24':'Dourado','#67E8F9':'Neon',nenhum:'Sem destaque'};
-const CAPSULE_DEFAULT={skin:'classic',glasses:'none',mouth:'padrao',hair:'none',hairColor:'#5B3A1A',hat:'none',mustache:'none',mustacheColor:'#111827',halo:'#FFFFFF'};
-const CAPSULE_OPTIONS={skin:CAPSULE_SKINS,glasses:CAPSULE_GLASSES,mouth:CAPSULE_MOUTH,hair:CAPSULE_HAIR,hairColor:CAPSULE_HAIR_COLORS,hat:CAPSULE_HAT,mustache:CAPSULE_MUSTACHE,mustacheColor:CAPSULE_MUSTACHE_COLORS,halo:CAPSULE_HALO};
+// Roupas: desenhadas no corpo, por baixo do rosto e dos acessórios. A cor da roupa vale para as peças coloridas.
+const CAPSULE_OUTFIT={none:'Sem roupa',gravata:'Gravata',borboleta:'Gravata-borboleta',cachecol:'Cachecol',listrada:'Camiseta listrada',terno:'Terno',jaleco:'Jaleco',colete:'Colete de segurança',avental:'Avental',moletom:'Moletom',capa:'Capa'};
+const CAPSULE_OUTFIT_COLORS={'#DC2626':'Vermelho','#2563EB':'Azul','#059669':'Verde','#F59E0B':'Amarelo','#EC4899':'Rosa','#7C3AED':'Roxo','#111827':'Preto'};
+const OUTFIT_DARK={'#DC2626':'#991B1B','#2563EB':'#1E40AF','#059669':'#065F46','#F59E0B':'#B45309','#EC4899':'#BE185D','#7C3AED':'#5B21B6','#111827':'#000000'};
+const CAPSULE_DEFAULT={skin:'classic',glasses:'none',mouth:'padrao',hair:'none',hairColor:'#5B3A1A',hat:'none',mustache:'none',mustacheColor:'#111827',halo:'#FFFFFF',outfit:'none',outfitColor:'#DC2626'};
+const CAPSULE_OPTIONS={skin:CAPSULE_SKINS,glasses:CAPSULE_GLASSES,mouth:CAPSULE_MOUTH,hair:CAPSULE_HAIR,hairColor:CAPSULE_HAIR_COLORS,hat:CAPSULE_HAT,mustache:CAPSULE_MUSTACHE,mustacheColor:CAPSULE_MUSTACHE_COLORS,halo:CAPSULE_HALO,outfit:CAPSULE_OUTFIT,outfitColor:CAPSULE_OUTFIT_COLORS};
 // Grupos (rótulo e, quando é cor, a bolinha de cada opção)
 const CAPSULE_GROUPS=[
   {key:'skin',label:'Cor do corpo',swatch:k=>CAPSULE_SKINS[k].p},
@@ -3821,10 +3825,13 @@ const CAPSULE_GROUPS=[
   {key:'mustache',label:'Bigode'},
   {key:'mustacheColor',label:'Cor do bigode',swatch:k=>k},
   {key:'halo',label:'Destaque dos acessórios',swatch:k=>k==='nenhum'?null:k},
+  {key:'outfit',label:'Roupa'},
+  {key:'outfitColor',label:'Cor da roupa',swatch:k=>k},
 ];
 // Abas da página, cada uma com os grupos que mostra
 const AVATAR_TABS=[
   {id:'corpo',label:'Corpo',groups:['skin']},
+  {id:'roupa',label:'Roupa',groups:['outfit','outfitColor']},
   {id:'rosto',label:'Rosto',groups:['glasses','mouth']},
   {id:'cabelo',label:'Cabelo',groups:['hair','hairColor']},
   {id:'chapeu',label:'Chapéu',groups:['hat']},
@@ -3874,6 +3881,66 @@ function capsuleBody(){
   rows[6][4]='W';rows[6][10]='W';
   capsuleBodyCache=rows;
   return capsuleBodyCache;
+}
+// Roupa: mapa "x,y" → cor. Pinta só dentro do corpo (nunca o contorno), exceto a capa, que sai pelas laterais.
+// Grade do corpo: y 8–39; parte branca até a linha 23, roxa da 24 à 39; interior de x 2 a 13.
+function capsuleOutfit(cfg){
+  const m=new Map(),B=capsuleBody();
+  const O=cfg.outfitColor,od=OUTFIT_DARK[O]||O,W='#F8FAFC',w='#CBD5E1';
+  const cell=(x,y)=>{const r=B[y-8];return r?r[x]:undefined;};
+  const inside=(x,y)=>{const c=cell(x,y);return !!c&&c!=='.'&&c!=='D';};
+  const set=(x,y,c)=>{if(c&&inside(x,y))m.set(x+','+y,c);};
+  const fill=(y0,y1,fn)=>{for(let y=y0;y<=y1;y++)for(let x=0;x<16;x++)set(x,y,fn(x,y));};
+  // Desenho em linhas de texto: O = cor da roupa, o = tom escuro, W = branco, w = cinza
+  const rows=(y0,list)=>list.forEach((line,i)=>[...line].forEach((ch,x)=>set(x,y0+i,{O,o:od,W,w}[ch])));
+  switch(cfg.outfit){
+    case 'gravata':
+      rows(23,['      OOOO','       oo','      OOOO','      OOOO','     OOOOOO','     OOOOOO','      OOOO','       OO']);break;
+    case 'borboleta':
+      rows(22,['   OOO    OOO','   OOOOooOOOO','   OOO    OOO']);break;
+    case 'cachecol':
+      rows(21,['  OoOoOoOoOoOo','  oOoOoOoOoOoO','  OoOoOoOoOoOo','          oO','          Oo','          oO','          Oo','          OO']);break;
+    case 'listrada':
+      fill(24,37,(x,y)=>y%4<2?O:W);break;
+    case 'terno':
+      fill(22,37,(x,y)=>{
+        if(x>=7&&x<=8&&y<=30)return y===22?od:O;                 // gravata
+        if(y<=26&&Math.abs(x-7.5)<=(27-y)*.6)return W;            // camisa em V
+        if(x===6&&(y===31||y===34))return '#9CA3AF';              // botões
+        return '#1F2937';
+      });break;
+    case 'jaleco':
+      fill(22,37,(x,y)=>{
+        if(x>=7&&x<=8)return y<=27?O:W;                           // camisa colorida na gola
+        if((x===6||x===9)&&y<=28)return w;                        // lapelas
+        if(y===30&&x>=3&&x<=5||y===31&&(x===3||x===5))return w;   // bolso
+        if(x===4&&y===29)return O;                                // caneta no bolso
+        return W;
+      });break;
+    case 'colete':
+      fill(24,37,(x,y)=>x>=7&&x<=8?null:(y===28||y===29||y===33)?'#FDE047':'#F97316');break;
+    case 'avental':
+      fill(22,37,(x,y)=>{
+        if(y<=25)return x===4||x===11?w:null;                     // alças
+        if(x<4||x>11)return null;
+        return y===31&&x>=6&&x<=9?od:O;                           // bolso
+      });break;
+    case 'moletom':
+      fill(22,37,(x,y)=>{
+        if(y<=23)return od;                                       // capuz em volta do pescoço
+        if((x===6||x===9)&&y<=27)return W;                        // cordões
+        if(y>=31&&y<=33&&x>=5&&x<=10)return od;                   // bolso canguru
+        return O;
+      });break;
+    case 'capa':
+      for(let y=22;y<=39;y++){
+        [0,1,14,15].forEach(x=>{if(cell(x,y)==='D')m.set(x+','+y,x===0||x===15?od:O);});
+        if(y>=24&&y<=38){m.set('-1,'+y,od);m.set('16,'+y,od);}    // a capa sai pelas laterais
+      }
+      for(let x=2;x<=13;x++)if(inside(x,22))m.set(x+',22',O);      // gola
+      break;
+  }
+  return m;
 }
 // Escolha da pessoa neste navegador (espelho da conta). Valor desconhecido volta ao padrão.
 function capsuleCfg(){
@@ -3934,8 +4001,9 @@ function capsuleSvgFor(cfg,blink){
     if(cfg.mouth==='surpresa')M([[7,18],[8,18],[6,19],[9,19],[7,20],[8,20]]);
     if(cfg.mouth==='neutro')M([[6,19],[7,19],[8,19],[9,19]]);
   }
-  // Montagem do rosto: corpo < bigode < óculos < boca
+  // Montagem: corpo < roupa < bigode < óculos < boca
   const final=new Map(body);
+  capsuleOutfit(cfg).forEach((c,k)=>final.set(k,c));
   mustache.forEach((c,k)=>final.set(k,c));
   glasses.forEach((c,k)=>final.set(k,c));
   if(cfg.mouth!=='padrao'){
@@ -4000,6 +4068,8 @@ function avatarNotes(cfg){
   const n=[];
   if(HAT_COVERS.includes(cfg.hat)&&cfg.hair!=='none')n.push('Com este chapéu, o cabelo aparece só nas laterais.');
   if(cfg.mouth!=='padrao'&&(cfg.mustache==='barba'||cfg.mustache==='cavanhaque'))n.push('A boca escolhida fica por cima da barba.');
+  if(cfg.outfit==='colete')n.push('O colete de segurança é sempre laranja; a cor da roupa não muda ele.');
+  if(cfg.outfit==='cachecol'&&cfg.mustache==='barba')n.push('O cachecol fica por baixo da barba.');
   return n;
 }
 function avatarRender(){
@@ -4020,6 +4090,7 @@ function avatarRender(){
     }).join('')}</div>`;
   }).join('');
   document.getElementById('avatar-notes').innerHTML=avatarNotes(cfg).map(t=>`<p>${esc(t)}</p>`).join('');
+  avatarAnimsRender();
 }
 let avatarTab='corpo';
 function avatarOpen(){
@@ -4288,11 +4359,14 @@ async function assistSend(text){
     // Balão na tela só quando há algo para apontar; respostas gerais ficam na conversa
     if(nav.el||assistFindTarget(r.target))assistShowOnScreen(reply,r.target,nav.el);
     else if(assistEl('assist-panel').hidden)assistTogglePanel(true);
-    assistCap('answer');
+    assistCap('');
+    // Respondeu: concorda com a cabeça; se executou uma ação na tela, comemora
+    capsulePlay(assistEl('assist-cap-body'),r.command&&!note?'celebrate':'nod');
   }catch(e){
     assistHist.pop();
     assistLog('bot err',e.message||'Não consegui responder agora. Tente de novo.');
     assistCap('');
+    capsulePlay(assistEl('assist-cap-body'),'shake');
   }finally{
     assistBusy=false;
     assistEl('assist-send').disabled=false;
@@ -4493,6 +4567,11 @@ async function crmOpenRow(sheet,row){
 }
 // Cápsula da tela Início: arraste para mover, um toque faz ela pular e falar, dois toques a devolvem ao lugar
 const HOME_SAYINGS=['Bora criar algo?','Me arraste para onde quiser!','Uma planilha por vez.','Dois toques me devolvem ao lugar.','Hoje sai infográfico?'];
+// Toque na Cápsula do Início: [animação, fala]
+const HOME_TAPS=[
+  ['wave','Oi! Bora criar algo?'],['dance','Planilha nova, dancinha nova.'],['spin','Me arraste para onde quiser!'],
+  ['celebrate','Hoje sai infográfico!'],['jump','Uma planilha por vez.'],['nod','Dois toques me devolvem ao lugar.'],
+];
 // Piscar: os olhos ficam da cor do branco por um instante
 function homePillSvg(blink){
   return capsuleSvg(blink);
@@ -4533,7 +4612,9 @@ function homePillSvg(blink){
       pill.classList.remove('dropped');void pill.offsetWidth;pill.classList.add('dropped');
       setTimeout(()=>pill.classList.remove('dropped'),420);
     }else{
-      jump();blink();speak(HOME_SAYINGS[Math.floor(Math.random()*HOME_SAYINGS.length)]);
+      // Cada toque traz uma animação diferente, com uma fala que combina com ela
+      const [anim,line]=capPick(HOME_TAPS);
+      blink();speak(line);capsulePlay(body,anim);
     }
   };
   pill.addEventListener('pointerup',end);
@@ -6425,6 +6506,9 @@ async function mascotRun({host,items,w,h,exit=false,pace=1}){
   }
   if(!alive())return reveal();
   if(exit){
+    // Despedida: acena, comemora ou gira antes de sair
+    await capsulePlay(body,capPick(['wave','celebrate','spin']));
+    if(!alive())return reveal();
     m.classList.add('leaving');
     await wait(600);
     m.remove();
@@ -7557,3 +7641,84 @@ function lookChange(e){
 // Fecha a gaveta quando a análise some (outra tela abriu)
 new MutationObserver(()=>{if(document.getElementById('dashboard-screen').style.display!=='flex')lookClose();})
   .observe(document.getElementById('dashboard-screen'),{attributes:true,attributeFilter:['style']});
+// ── Animações da Cápsula ──────────────────────────────────────────
+// capsulePlay(el, nome) toca uma animação no corpo da Cápsula (el) e devolve uma promessa que
+// termina junto com ela. Comemorar solta confete; cochilar solta "z". Respeita "reduzir movimento".
+const CAP_ANIMS={
+  wave:{label:'Acenar',ms:1300},dance:{label:'Dançar',ms:1700},spin:{label:'Girar',ms:900},
+  celebrate:{label:'Comemorar',ms:1300},jump:{label:'Pular',ms:700},sleep:{label:'Cochilar',ms:3600},
+  nod:{label:'Concordar',ms:900},shake:{label:'Discordar',ms:700},
+};
+const CAP_CONFETTI=['#7C3AED','#2563EB','#059669','#F59E0B','#EC4899','#06B6D4','#DC2626'];
+const capReduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function capsulePlay(el,name){
+  const a=CAP_ANIMS[name];
+  if(!el||!a||capReduced())return Promise.resolve();
+  Object.keys(CAP_ANIMS).forEach(k=>el.classList.remove('cap-'+k));
+  void el.offsetWidth; // reinicia a animação se a mesma for pedida de novo
+  el.classList.add('cap-'+name);
+  const host=el.parentElement;
+  if(host&&getComputedStyle(host).position==='static')host.style.position='relative';
+  if(name==='celebrate'&&host)capBurst(host,el,'confetti',16);
+  if(name==='sleep'&&host)capBurst(host,el,'zzz',3);
+  return new Promise(res=>setTimeout(()=>{el.classList.remove('cap-'+name);res();},a.ms/(typeof mascotSpeed==='function'?Math.max(.5,mascotSpeed()):1)));
+}
+// Partículas em volta da Cápsula: confete colorido ou "z" de sono subindo
+function capBurst(host,el,kind,n){
+  // Ponto de partida: topo da própria Cápsula (centro para confete, canto direito para o sono)
+  const hr=host.getBoundingClientRect(),er=el.getBoundingClientRect();
+  const ox=er.left-hr.left+host.scrollLeft+(kind==='zzz'?er.width*.85:er.width/2);
+  const oy=er.top-hr.top+host.scrollTop+er.height*(kind==='zzz'?.12:.3);
+  for(let i=0;i<n;i++){
+    const p=document.createElement('span');
+    p.className=kind==='zzz'?'cap-z':'cap-confetti';
+    p.setAttribute('aria-hidden','true');
+    if(kind==='zzz'){
+      p.textContent='z';
+      p.style.animationDelay=(i*.9)+'s';
+      p.style.fontSize=(10+i*3)+'px';
+    }else{
+      const ang=-Math.PI/2+(Math.random()-.5)*Math.PI*1.3,dist=40+Math.random()*50;
+      p.style.setProperty('--dx',(Math.cos(ang)*dist).toFixed(0)+'px');
+      p.style.setProperty('--dy',(Math.sin(ang)*dist).toFixed(0)+'px');
+      p.style.setProperty('--r',(Math.random()*720-360).toFixed(0)+'deg');
+      p.style.background=CAP_CONFETTI[i%CAP_CONFETTI.length];
+      p.style.animationDelay=(Math.random()*.12).toFixed(2)+'s';
+    }
+    p.style.left=ox+'px';p.style.top=oy+'px';
+    host.appendChild(p);
+    setTimeout(()=>p.remove(),kind==='zzz'?3600:1400);
+  }
+}
+const capPick=list=>list[Math.floor(Math.random()*list.length)];
+
+// Página Minha Cápsula: botões para ver cada animação com a aparência escolhida
+function avatarAnimsRender(){
+  const big=document.getElementById('avatar-big');
+  if(!big||document.getElementById('avatar-anims'))return;
+  const box=document.createElement('div');
+  box.id='avatar-anims';box.className='avatar-anims';
+  box.innerHTML=`<div class="avatar-anims-lbl">Animações</div><div class="avatar-anims-btns">${Object.entries(CAP_ANIMS).map(([k,a])=>`<button type="button" class="ab-btn" data-cap-anim="${k}">${a.label}</button>`).join('')}</div>`;
+  big.insertAdjacentElement('afterend',box);
+  box.addEventListener('click',e=>{
+    const b=e.target.closest('[data-cap-anim]');
+    if(b)capsulePlay(document.getElementById('avatar-big'),b.dataset.capAnim);
+  });
+}
+// Cápsula do Início cochila depois de 40 s sem ninguém mexer na tela (acorda com qualquer toque)
+(function homeNap(){
+  let t=null;
+  const body=()=>document.getElementById('home-pill-body');
+  const arm=()=>{
+    clearTimeout(t);
+    const b=body();
+    if(b)b.classList.remove('cap-sleep');
+    t=setTimeout(function nap(){
+      const home=document.getElementById('home-page');
+      if(home&&!home.hidden&&!document.hidden)capsulePlay(body(),'sleep');
+      t=setTimeout(nap,40000);
+    },40000);
+  };
+  ['pointerdown','keydown','wheel'].forEach(ev=>addEventListener(ev,arm,{passive:true}));
+  arm();
+})();

@@ -1987,3 +1987,33 @@ body.look-open .assist{right:calc(min(380px,100vw) + 16px);}
   body.rail-on .app-rail::-webkit-scrollbar{display:none;}
   .app-rail .sidebar-nav-item{flex:1 0 52px;}
 }
+
+/* ── Animações da Cápsula (capsulePlay) ── */
+.cap-wave,.cap-dance,.cap-spin,.cap-celebrate,.cap-jump,.cap-sleep,.cap-nod,.cap-shake{transform-origin:50% 100%;}
+.cap-wave{animation:capWave 1.3s ease-in-out !important;}
+.cap-dance{animation:capDance 1.7s ease-in-out !important;}
+.cap-spin{animation:capSpin .9s cubic-bezier(.4,0,.2,1) !important;transform-origin:50% 50%;}
+.cap-celebrate{animation:capCelebrate 1.3s cubic-bezier(.3,.7,.4,1) !important;}
+.cap-jump{animation:homeJump .7s cubic-bezier(.3,.7,.4,1) !important;}
+.cap-sleep{animation:capSleep 3.6s ease-in-out !important;}
+.cap-nod{animation:capNod .9s ease-in-out !important;}
+.cap-shake{animation:capShake .7s ease-in-out !important;transform-origin:50% 50%;}
+@keyframes capWave{0%,100%{transform:rotate(0)}15%{transform:rotate(-14deg)}35%{transform:rotate(12deg)}55%{transform:rotate(-12deg)}75%{transform:rotate(9deg)}}
+@keyframes capDance{0%,100%{transform:none}12%{transform:translateX(-6px) rotate(-10deg)}25%{transform:translateY(-8px) scale(.95,1.06)}37%{transform:translateX(6px) rotate(10deg)}50%{transform:scale(1.1,.9)}62%{transform:translateX(-6px) rotate(-8deg)}75%{transform:translateY(-10px) rotate(0)}87%{transform:translateX(6px) rotate(8deg)}}
+@keyframes capSpin{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
+@keyframes capCelebrate{0%{transform:scale(1.15,.85)}25%{transform:translateY(-34px) rotate(-12deg) scale(.95,1.06)}50%{transform:translateY(-34px) rotate(12deg)}75%{transform:translateY(0) scale(1.12,.88)}100%{transform:none}}
+@keyframes capSleep{0%,100%{transform:rotate(0)}15%,85%{transform:rotate(-9deg) translateY(2px) scale(1.02,.98)}50%{transform:rotate(-9deg) translateY(1px) scale(1,1)}}
+@keyframes capNod{0%,100%{transform:none}25%{transform:scale(1.06,.92)}50%{transform:none}75%{transform:scale(1.04,.95)}}
+@keyframes capShake{0%,100%{transform:none}20%{transform:translateX(-5px) rotate(-6deg)}40%{transform:translateX(5px) rotate(6deg)}60%{transform:translateX(-4px) rotate(-4deg)}80%{transform:translateX(3px) rotate(3deg)}}
+.cap-confetti{position:absolute;left:50%;top:30%;width:6px;height:9px;border-radius:1px;pointer-events:none;z-index:5;animation:capConfetti 1.2s cubic-bezier(.2,.7,.4,1) both;}
+@keyframes capConfetti{0%{transform:translate(-50%,0) rotate(0);opacity:1}80%{opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(var(--dy) + 40px)) rotate(var(--r));opacity:0}}
+.cap-z{position:absolute;right:-6px;top:4px;font:800 12px/1 var(--font);color:var(--mid);pointer-events:none;z-index:5;animation:capZ 2.6s ease-out both;}
+@keyframes capZ{0%{opacity:0;transform:translate(0,0)}20%{opacity:1}100%{opacity:0;transform:translate(16px,-34px)}}
+
+/* Página Minha Cápsula: animações para testar */
+.avatar-anims{width:100%;margin-top:4px;}
+.avatar-anims-lbl{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mid);margin-bottom:6px;text-align:center;}
+.avatar-anims-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}
+.avatar-anims-btns .ab-btn{padding:7px 10px;font-size:12px;}
+#avatar-big{position:relative;}.cap-confetti{left:auto;top:auto;}
+.cap-z{right:auto;}

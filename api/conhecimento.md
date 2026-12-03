@@ -152,6 +152,12 @@ Abra Minha Cápsula pelo cartão no Início, pelo botão Aparência no painel da
 As abas são Corpo (9 cores), Rosto (óculos: sem, redondos, quadrados ou escuros; boca: padrão, sorriso, surpresa ou neutra), Cabelo (8 estilos, 7 cores), Chapéu (cartola, boné, coroa, festa, capacete, palha, gorro), Bigode (8 estilos, 7 cores) e Destaque (contorno branco, dourado, neon ou nenhum). Sortear cria uma combinação; Restaurar padrão volta ao original. A escolha fica salva na conta.
 Na tela Início, a cápsula da faixa pode ser arrastada; um toque faz ela pular e falar; dois toques a devolvem ao lugar.
 
+## Minha Cápsula: roupas e animações
+palavras: roupa, roupas, vestir, gravata, borboleta, cachecol, camiseta, terno, jaleco, colete, avental, moletom, capa, cor da roupa, animação, animações, acenar, dançar, girar, comemorar, pular, cochilar, dormir, concordar, discordar, confete
+Em Minha Cápsula, a aba Roupa tem: Sem roupa, Gravata, Gravata-borboleta, Cachecol, Camiseta listrada, Terno, Jaleco, Colete de segurança, Avental, Moletom e Capa, e a Cor da roupa (vermelho, azul, verde, amarelo, rosa, roxo ou preto). O colete de segurança é sempre laranja. A roupa fica salva na conta, como o resto da aparência.
+Embaixo da Cápsula grande há os botões de Animações para testar: Acenar, Dançar, Girar, Comemorar (com confete), Pular, Cochilar, Concordar e Discordar.
+Onde elas aparecem: tocar na Cápsula da tela Início faz uma animação diferente a cada vez, com uma fala; depois de 40 segundos sem ninguém mexer, ela cochila. Na conversa, ela concorda ao responder, comemora quando faz uma ação na tela e discorda quando dá erro. Ao terminar de montar um slide ou o painel, ela acena, comemora ou gira antes de sair. A velocidade segue a barra de velocidade das apresentações, e quem pediu "reduzir movimento" no sistema não vê as animações.
+
 ## Cápsula assistente: o que ela faz
 palavras: cápsula, assistente, ajuda, conversar, perguntar, o que você faz, comandos, mostrar na tela, entendi
 A Cápsula fica no canto inferior direito, em todas as telas. Ela responde qualquer pergunta (sobre o sistema ou não: fórmulas de Excel, textos, qualidade e acreditação, conhecimento geral). Quando a pergunta cita uma página do sistema, ela caminha até o botão dessa página e o destaca; Entendi ou Esc fecham o balão.
