@@ -1799,3 +1799,15 @@ body.rail-on .dash-header [data-brand-home]{display:none;}
 .obs-sug{padding:16px 20px;}
 .obs-sug-lbl{font-size:11px;letter-spacing:.05em;color:var(--mid);}
 .obs-sug-line{border-left-color:var(--accent);}
+/* Montar com a IA: recolhível */
+.ab-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 0;}
+.ab-box.collapsed .ab-head{padding:12px 16px;cursor:pointer;}
+.ab-box.collapsed .ab-head:hover{background:var(--pearl);}
+.ab-box.collapsed .ab-body{display:none;}
+.ab-box.collapsed{margin-bottom:22px;}
+.ab-sub{font-size:12px;}
+.ab-toggle{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font:600 12px/1 var(--font);padding:7px 10px;border-radius:6px;border:1px solid var(--border2);background:var(--white);color:var(--ink);cursor:pointer;}
+.ab-toggle:hover{background:var(--pearl2);}
+.ab-toggle svg{transition:transform .15s;}
+.ab-toggle[aria-expanded="true"] svg{transform:rotate(180deg);}
+.ab-form{padding-top:10px;}.ab-box{width:100%;box-sizing:border-box;}

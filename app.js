@@ -7043,6 +7043,7 @@ async function abGenerate(text){
   const prompt=(text??document.getElementById('ab-prompt').value).trim();
   const go=document.getElementById('ab-go'),box=document.getElementById('ab-result');
   if(prompt.length<5){showToast('Descreva o que você quer acompanhar.');return;}
+  abSetOpen(true,false); // a Cápsula pode chamar com o quadro recolhido
   document.getElementById('ab-prompt').value=prompt;
   go.disabled=true;go.textContent='Montando…';
   box.hidden=false;box.innerHTML='<div class="ab-wait">A IA está desenhando a planilha e o modelo…</div>';
@@ -7057,6 +7058,25 @@ async function abGenerate(text){
     go.disabled=false;go.textContent='Montar planilha e modelo';
   }
 }
+// Recolher/abrir o quadro (fica lembrado neste navegador; começa recolhido)
+function abSetOpen(open,remember=true){
+  const box=document.getElementById('ab-box'),btn=document.getElementById('ab-toggle');
+  box.classList.toggle('collapsed',!open);
+  btn.setAttribute('aria-expanded',String(open));
+  btn.querySelector('span').textContent=open?'Recolher':'Abrir';
+  if(remember)try{localStorage.setItem('ab-open',open?'1':'0');}catch(e){}
+}
+abSetOpen((()=>{try{return localStorage.getItem('ab-open')==='1';}catch(e){return false;}})(),false);
+document.getElementById('ab-toggle').addEventListener('click',()=>{
+  const open=document.getElementById('ab-box').classList.contains('collapsed');
+  abSetOpen(open);
+  if(open)document.getElementById('ab-prompt').focus();
+});
+// Clicar na faixa recolhida também abre
+document.querySelector('#ab-box .ab-head').addEventListener('click',e=>{
+  if(e.target.closest('#ab-toggle'))return;
+  if(document.getElementById('ab-box').classList.contains('collapsed')){abSetOpen(true);document.getElementById('ab-prompt').focus();}
+});
 document.getElementById('ab-form').addEventListener('submit',e=>{e.preventDefault();abGenerate();});
 document.getElementById('ab-prompt').addEventListener('keydown',e=>{
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();abGenerate();}
