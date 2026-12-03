@@ -363,7 +363,28 @@ function loadSheet(idx,opts={}){
   });
   initPanels();resetAnalysisCfg();
   buildColList();render();
+  // A Cápsula monta o painel quando a planilha abre (não nos filtros, que redesenham o painel)
+  if(!opts.silent)dashMascotRun();
   if(!opts.silent)autoSaveInfographic();
+}
+// Painel: o mascote leva o bloco de indicadores e os quadros visíveis na tela até o lugar deles
+function dashMascotRun(){
+  if(dispCfg.mascot===false)return;
+  setTimeout(()=>{
+    const host=document.getElementById('dash-main');
+    if(!host||document.getElementById('dashboard-screen').style.display!=='flex')return;
+    const hr=host.getBoundingClientRect();
+    const items=[];
+    [['.kpi-block','kpi'],['.panel','card'],['.panel .colchart','bar'],['.panel .donut','donut'],['.ana-sec','card'],['.ana-sec .tl-wrap','bar'],['.obs','card']]
+      .forEach(([sel,type])=>host.querySelectorAll(sel).forEach(node=>{
+        const r=node.getBoundingClientRect();
+        // Só o que está na tela agora: o resto aparece normalmente ao rolar
+        if(!r.width||!r.height||r.top>innerHeight-40||r.bottom<0)return;
+        items.push({node,box:{type,x:r.left-hr.left,y:r.top-hr.top,w:r.width,h:r.height}});
+      }));
+    const n=Math.min(items.filter(i=>['kpi','card'].includes(i.box.type)).length,8);
+    mascotRun({host,w:host.clientWidth,h:Math.min(host.clientHeight,innerHeight),exit:true,items,pace:n>5?.5:n>3?.7:.9});
+  },250);
 }
 
 // Lê uma aba: acha o cabeçalho (e uma possível linha de legenda) → {headers, rows} ou null
@@ -703,7 +724,7 @@ function autoSaveInfographic(){
 // editado durante a análise (título, cor, ordem, quantidade, ocultar, adicionar outros).
 // ── Personalização do painel e da apresentação (guardada por modelo, neste navegador) ──
 const SECTION_NAMES={kpi:'Indicadores',ask:'Pergunte aos dados',panels:'Quadros',time:'Evolução no tempo',cross:'Cruzamento',obs:'Análise automática'};
-const DISP_DEFAULT={sections:['kpi','ask','panels','time','cross','obs'],hidden:[],cols:'auto',density:'normal',values:'both',charts:{}};
+const DISP_DEFAULT={sections:['kpi','ask','panels','time','cross','obs'],hidden:[],cols:'auto',density:'normal',values:'both',charts:{},mascot:true,anim:true};
 const PRES_DEFAULT={title:'',subtitle:'',slides:{cover:true,fields:true,time:true,cross:true,obs:true},hiddenFields:[],
   chart:'cards',perSlide:8,values:'both',theme:'',accent:'',logo:true,mascot:true,auto:0};
 let dispCfg=structuredClone(DISP_DEFAULT),presCfg=structuredClone(PRES_DEFAULT),lookModelId=null;
@@ -1423,6 +1444,7 @@ function render(){
   main.classList.toggle('dens-compact',dispCfg.density==='compact');
   main.classList.toggle('vals-pct',dispCfg.values==='pct');
   main.classList.toggle('vals-n',dispCfg.values==='n');
+  main.classList.toggle('no-anim',dispCfg.anim===false);
   updateCmpPrevBtn();
   requestAnimationFrame(()=>{
     document.querySelectorAll('.bar-fill').forEach(el=>{
@@ -1709,7 +1731,7 @@ function startPresentation(data=presentationData(),date=new Date(),title=''){
 }
 
 let presAutoTimer=null;
-function presAutoStop(){clearInterval(presAutoTimer);presAutoTimer=null;}
+function presAutoStop(){clearTimeout(presAutoTimer);presAutoTimer=null;}
 function openSlides(){
   const L=presLook||{};
   presIdx=0;
@@ -1721,15 +1743,23 @@ function openSlides(){
   ['--accent','--grad'].forEach(v=>{if(L.accent)slide.style.setProperty(v,L.accent);else slide.style.removeProperty(v);});
   renderPresSlide();
   document.getElementById('presentation-overlay').classList.add('show');
-  speedBarOn(L.mascot!==false);
-  // O mascote entra depois da abertura (0,35 s) e só no slide de visão geral
-  if(L.mascot!==false)setTimeout(()=>{if(presIdx===0&&document.getElementById('presentation-overlay').classList.contains('show'))presMascotRun();},450);
-  // Avanço automático: passa de slide sozinho e para no último
+  speedBarOn(L.mascot!==false); // o mascote entra em cada slide (renderPresSlide)
+  presAutoStop(); // o avanço automático é agendado a cada slide (renderPresSlide)
+}
+// Avanço automático: espera a Cápsula terminar de montar o slide e então conta o tempo escolhido
+let presAutoSeq=0;
+function presAutoSchedule(mascotDone){
   presAutoStop();
-  if(+L.auto>0)presAutoTimer=setInterval(()=>{
-    if(!document.getElementById('presentation-overlay').classList.contains('show')){presAutoStop();return;}
-    if(presIdx<presSlides.length-1){presIdx++;renderPresSlide();}else presAutoStop();
-  },+L.auto*1000);
+  const L=presLook||{};
+  if(!(+L.auto>0)||presIdx>=presSlides.length-1)return;
+  const run=++presAutoSeq,idx=presIdx;
+  Promise.resolve(mascotDone).then(()=>{
+    if(run!==presAutoSeq||idx!==presIdx)return;
+    presAutoTimer=setTimeout(()=>{
+      if(run!==presAutoSeq||idx!==presIdx||!document.getElementById('presentation-overlay').classList.contains('show'))return;
+      presIdx++;renderPresSlide();
+    },+L.auto*1000);
+  });
 }
 // Modo escuro: fica ligado enquanto a pessoa não desligar (vale para todas as apresentações)
 let presDark=false;
@@ -1818,6 +1848,16 @@ function renderPresSlide(){
       el.style.transform=`scaleX(${(parseFloat(el.dataset.pct)||0)/100})`;
     });
   });
+  // A Cápsula monta cada slide (não só a abertura), a menos que tenha sido desligada em Personalizar
+  let mascotDone=null;
+  if(!presLook||presLook.mascot!==false){
+    const idx=presIdx;
+    mascotDone=new Promise(res=>setTimeout(()=>{
+      if(presIdx===idx&&document.getElementById('presentation-overlay').classList.contains('show'))presMascotRun().then(res,res);
+      else res();
+    },380));
+  }
+  presAutoSchedule(mascotDone);
 }
 
 let presReadOnly=false; // true quando aberto por link compartilhado (não fecha)
@@ -2118,13 +2158,22 @@ document.getElementById('cr-save-btn').addEventListener('click',()=>{
 });
 
 // ── Toast ─────────────────────────────────────────────────────────
+// Avisos empilham de baixo para cima (antes ficavam um por cima do outro, ilegíveis)
 function showToast(msg){
+  let stack=document.getElementById('toast-stack');
+  if(!stack){
+    stack=document.createElement('div');
+    stack.id='toast-stack';stack.className='toast-stack';
+    stack.setAttribute('role','status');stack.setAttribute('aria-live','polite');
+    document.body.appendChild(stack);
+  }
+  // O mesmo aviso repetido não aparece duas vezes ao mesmo tempo
+  if([...stack.children].some(c=>c.textContent===msg&&!c.classList.contains('out')))return;
   const t=document.createElement('div');
-  t.textContent=msg;
-  Object.assign(t.style,{position:'fixed',bottom:'24px',left:'50%',transform:'translateX(-50%)',background:'var(--ink)',color:'#fff',padding:'10px 20px',borderRadius:'100px',fontSize:'13px',fontWeight:'600',zIndex:'9999',opacity:'0',transition:'opacity .25s',pointerEvents:'none',fontFamily:'var(--font)',whiteSpace:'nowrap'});
-  document.body.appendChild(t);
-  requestAnimationFrame(()=>{t.style.opacity='1';});
-  setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300);},2500);
+  t.className='toast';t.textContent=msg;
+  stack.appendChild(t);
+  while(stack.children.length>3)stack.firstElementChild.remove();
+  setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),250);},2800);
 }
 
 // ── Google Sheets: busca, atualização e recentes ──────────────────
@@ -2932,7 +2981,8 @@ function renderLibraryGrid(){
   const entries=libScope==='mine'?all.filter(e=>e.mine):scopeTeam?all.filter(e=>e.team===scopeTeam):all;
   const grid=document.getElementById('lib-grid');
   const count=document.getElementById('lib-count');
-  count.textContent=entries.length===0?(scopeTeam?'Nada compartilhado com esta equipe ainda.':'Nenhum infográfico salvo ainda.')
+  // Biblioteca vazia: o quadro "Biblioteca vazia" já explica; a contagem fica em branco
+  count.textContent=entries.length===0?(scopeTeam?'Nada compartilhado com esta equipe ainda.':'')
     :entries.length===1?'1 infográfico':entries.length+' infográficos';
 
   if(!entries.length&&scopeTeam){
@@ -6307,10 +6357,11 @@ function mascotDropSpot(r){
 // Coreografia: o mascote entra, leva cada bloco até o lugar dele e pula sobre o maior gráfico do grupo.
 // host = elemento posicionado onde o mascote anda; w/h = tamanho do host.
 // exit = true: o mascote sai no fim (página de modelos). Senão fica parado no último lugar.
-async function mascotRun({host,items,w,h,exit=false}){
+async function mascotRun({host,items,w,h,exit=false,pace=1}){
   const run=++igMascotSeq;
-  // Velocidade da barra global: quanto mais rápida, menor o tempo de cada passo
-  const speed=1/mascotSpeed();
+  // Velocidade da barra global: quanto mais rápida, menor o tempo de cada passo.
+  // pace < 1 acelera quando há muitos blocos (ex.: slide com 8 cartões).
+  const speed=pace/mascotSpeed();
   const wait=ms=>igSleep(ms*speed);
   host.querySelectorAll(':scope > .ig-mascot').forEach(n=>n.remove());
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -6325,12 +6376,14 @@ async function mascotRun({host,items,w,h,exit=false}){
   host.appendChild(m);
   const body=m.firstElementChild;
   const alive=()=>run===igMascotSeq&&m.isConnected;
+  // Interrompida (outra animação começou, slide trocou, tela fechou): o que faltava aparece na hora
+  const reveal=()=>{groups.flat().forEach(it=>{if(it.node){it.node.classList.remove('mascot-carried');it.node.style.opacity='';}});if(m.isConnected&&run!==igMascotSeq)m.remove();};
   const at=p=>`translate(${p.x}px,${p.y}px)`;
   const TRIP=900;
   let cur={x:-IG_M.w-20,y:h*.72};
   m.style.transform=at(cur);
   for(let k=0;k<roots.length;k++){
-    if(!alive())return;
+    if(!alive())return reveal();
     const group=groups[k],pe=mascotDropSpot(roots[k].box);
     // O bloco sai com a mesma distância que o mascote percorre: fica preso à frente dele até o destino
     const v={x:cur.x-pe.x,y:cur.y-pe.y};
@@ -6340,13 +6393,13 @@ async function mascotRun({host,items,w,h,exit=false}){
     body.classList.add('walk');
     const walk=m.animate([{transform:at(cur)},{transform:at(pe)}],{duration:TRIP*speed,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
     await wait(TRIP); // o tempo da animação, e não o evento "finished", para não travar em aba oculta
-    if(!alive())return;
+    if(!alive())return reveal();
     walk.cancel();m.style.transform=at(pe);
     anims.forEach(a=>a.cancel());
     group.forEach(it=>it.node&&(it.node.style.opacity='1'));
     body.classList.remove('walk');body.classList.add('drop');
     await wait(320);
-    if(!alive())return;
+    if(!alive())return reveal();
     body.classList.remove('drop');
     cur=pe;
     // Pula sobre o maior gráfico do grupo (ou o maior bloco se não houver gráfico) e ele balança
@@ -6358,19 +6411,19 @@ async function mascotRun({host,items,w,h,exit=false}){
     const hop=m.animate([{transform:at(cur)},{transform:at(mid),offset:.5},{transform:at(tgt)}],{duration:620*speed,easing:'ease-in-out',fill:'forwards'});
     body.classList.add('walk');
     await wait(620);
-    if(!alive())return;
+    if(!alive())return reveal();
     hop.cancel();m.style.transform=at(tgt);
     body.classList.remove('walk');body.classList.add('drop');
     cur=tgt;
     if(big.node)big.node.classList.add('mascot-poke');
     await wait(320);
-    if(!alive())return;
+    if(!alive())return reveal();
     body.classList.remove('drop');
     await wait(600);
-    if(!alive())return;
+    if(!alive())return reveal();
     await wait(150);
   }
-  if(!alive())return;
+  if(!alive())return reveal();
   if(exit){
     m.classList.add('leaving');
     await wait(600);
@@ -6382,15 +6435,26 @@ function igMascotRun(stage,els,w,h){
   const nodes=[...stage.querySelectorAll('.ig-el')];
   return mascotRun({host:stage,w,h,items:els.map((e,i)=>({node:nodes[i],box:e}))});
 }
-// Apresentação: o mascote leva os números e os painéis do slide de visão geral até o lugar deles
+// Apresentação: em qualquer slide, o mascote leva os blocos até o lugar deles e pula sobre o gráfico.
+// Cada tipo de bloco dos slides vira um tipo que a coreografia conhece (gráficos recebem o pulo).
+// Listas (barras, legenda, observações) vão como um bloco só, para o slide não demorar.
+const PRES_MASCOT_BLOCKS=[
+  ['.pres-cover-title','card'],['.pres-kpi','kpi'],['.pres-panel','card'],
+  ['.pres-hbars','bar'],['.pres-donut','donut'],['.pres-donut-legend','card'],
+  ['.pres-chart','bar'],['.xt-wrap','bar'],['.pres-obs','card'],
+  ['.cmp-head','card'],['.cmp-list','card'],['.goal','card'],
+];
 function presMascotRun(){
   const slide=document.getElementById('pres-slide');
   const hr=slide.getBoundingClientRect();
-  const items=[...slide.querySelectorAll('.pres-kpi,.pres-panel')].map(node=>{
+  const items=[];
+  PRES_MASCOT_BLOCKS.forEach(([sel,type])=>slide.querySelectorAll(`#pres-content ${sel}`).forEach(node=>{
     const r=node.getBoundingClientRect();
-    return{node,box:{type:node.classList.contains('pres-kpi')?'kpi':'card',x:r.left-hr.left,y:r.top-hr.top,w:r.width,h:r.height}};
-  });
-  mascotRun({host:slide,w:slide.clientWidth,h:slide.clientHeight,exit:true,items});
+    if(r.width&&r.height)items.push({node,box:{type,x:r.left-hr.left,y:r.top-hr.top,w:r.width,h:r.height}});
+  }));
+  // Muitos blocos: passo mais rápido (5 blocos no ritmo normal ≈ 15 s; 8 a 0,55 ≈ 13 s)
+  const n=Math.min(items.length,8);
+  return mascotRun({host:slide,w:slide.clientWidth,h:slide.clientHeight,exit:true,items,pace:n>5?.55:n>3?.75:1});
 }
 // Para o mascote de um slide antes de trocar de slide ou fechar a apresentação
 function presMascotStop(){
@@ -7388,6 +7452,10 @@ function lookRender(){
     <div class="lk-sec"><div class="lk-lbl">Densidade</div>${lkSeg('density',D.density,[['normal','Confortável'],['compact','Compacta']])}</div>
     <div class="lk-sec"><div class="lk-lbl">Valores nos quadros</div>${lkSeg('values',D.values,[['both','% e quantidade'],['pct','Só %'],['n','Só quantidade']])}</div>
     <div class="lk-sec"><div class="lk-lbl">Gráfico padrão dos quadros</div>${lkSeg('view',viewMode,Object.entries(VIEW_LABELS))}</div>
+    <div class="lk-sec"><div class="lk-lbl">Animações</div>
+      ${lkChk('dmascot',D.mascot!==false,'A Cápsula monta o painel ao abrir a planilha')}
+      ${lkChk('danim',D.anim!==false,'Gráficos crescem ao aparecer')}
+      <button type="button" class="ab-btn lk-replay" data-lk-replay>Ver a Cápsula montar agora</button></div>
     ${vis.length?`<div class="lk-sec"><div class="lk-lbl">Gráfico de cada quadro</div>
       <div class="lk-charts">${vis.map(p=>`<label class="lk-chart-row"><span class="cat-dot" style="background:${p.color}"></span><span class="lk-chart-name">${esc(p.title)}</span>
         <select class="tb-select" data-lk="chart" data-k="${esc(panelChartKey(p))}"><option value="">Padrão</option>${Object.entries(CHART_LABELS).map(([v,l])=>`<option value="${v}"${D.charts[panelChartKey(p)]===v?' selected':''}>${l}</option>`).join('')}</select></label>`).join('')}</div></div>`:''}`;
@@ -7431,6 +7499,10 @@ function lookClick(e){
   const tab=t.closest('[data-lk-tab]');
   if(tab){lookTab=tab.dataset.lkTab;lookRender();lookDrawer().querySelector(`[data-lk-tab="${lookTab}"]`).focus();return;}
   if(t.closest('[data-lk-present]')){lookClose();startPresentation();return;}
+  if(t.closest('[data-lk-replay]')){
+    if(dispCfg.mascot===false){showToast('Ligue “A Cápsula monta o painel” primeiro.');return;}
+    lookClose();window.scrollTo({top:0});render();dashMascotRun();return;
+  }
   if(t.closest('[data-lk-reset]')){
     if(lookTab==='disp')dispCfg=structuredClone(DISP_DEFAULT);else presCfg=structuredClone(PRES_DEFAULT);
     lookApply();lookRender();showToast(lookTab==='disp'?'Painel voltou ao padrão.':'Apresentação voltou ao padrão.');return;
@@ -7470,6 +7542,8 @@ function lookChange(e){
     const f=t.dataset.k;
     presCfg.hiddenFields=t.checked?presCfg.hiddenFields.filter(x=>x!==f):[...presCfg.hiddenFields,f];
   }
+  else if(k==='dmascot')dispCfg.mascot=t.checked;
+  else if(k==='danim')dispCfg.anim=t.checked;
   else if(k==='logo')presCfg.logo=t.checked;
   else if(k==='mascot')presCfg.mascot=t.checked;
   else if(k==='ptitle')presCfg.title=t.value.slice(0,80);

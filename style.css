@@ -1936,3 +1936,54 @@ body.look-open .dash-main{padding-right:calc(380px + 16px);}
 body.look-open .assist{right:calc(min(380px,100vw) + 16px);}
 /* Slides escuros em grafite, como o resto do sistema */
 .pres-slide.pres-dark{--pearl:#121214;--pearl2:#1E1E22;--white:#19191C;--ink:#EDEDEF;--ink2:#CFCFD4;--mid:#B0B0B8;--muted:#9696A0;--border:rgba(255,255,255,.1);--accent:#A5A1FF;--grad:#7C76F0;}
+
+/* ── Ajustes: avisos empilhados ── */
+.toast-stack{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;}
+.toast{background:var(--ink);color:var(--pearl);padding:10px 16px;border-radius:8px;font:600 13px/1.3 var(--font);max-width:min(480px,calc(100vw - 32px));text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:toastIn .22s ease-out both;}
+.toast.out{animation:toastOut .22s ease-in both;}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(4px)}}
+
+/* Cabeçalhos: Início e Sair repetem o menu lateral (no computador) */
+@media(min-width:901px){
+  body.rail-on #set-home-btn,body.rail-on #lib-home-btn,body.rail-on #lib-logout-btn{display:none;}
+}
+
+/* ── Celular: o menu lateral vira uma barra embaixo ── */
+@media(max-width:900px){
+  body.rail-on{padding-bottom:62px;}
+  body.rail-on .app-rail{display:flex;top:auto;left:0;right:0;bottom:0;width:auto;height:62px;min-height:0;padding:0 env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);flex-direction:row;border-right:none;border-top:1px solid var(--border);overflow-x:auto;overflow-y:hidden;}
+  body.rail-on .page-overlay{bottom:62px;}
+  .app-rail .upload-sidebar-brand,.app-rail .rail-label,.app-rail .sidebar-user-row,#sidebar-admin-btn,#sidebar-capsule-btn{display:none!important;}
+  .app-rail .sidebar-nav{flex-direction:row;align-items:stretch;justify-content:space-around;gap:0;padding:0 2px;width:100%;}
+  .app-rail .sidebar-nav-item{flex:1 0 58px;width:auto;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:6px 2px;font-size:10px;line-height:1.1;text-align:center;border-radius:6px;}
+  .app-rail .sidebar-nav-item span{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .app-rail .sidebar-nav-item svg{width:18px;height:18px;}
+  .app-rail .sidebar-nav-item.active::before{left:20%;right:20%;top:-1px;bottom:auto;width:auto;height:3px;border-radius:0 0 2px 2px;}
+  .app-rail .rail-count,.app-rail .nav-badge{position:absolute;top:4px;right:calc(50% - 20px);margin:0;font-size:9px;}
+  body.rail-on .assist{bottom:74px;}
+  body.rail-on .speed-bar{bottom:74px;}
+  body.rail-on .toast-stack{bottom:76px;}
+}
+
+/* ── Animações dos gráficos (desligáveis em Personalizar) ── */
+#dash-main{position:relative;}
+.donut circle{animation:donutIn .8s cubic-bezier(.4,0,.2,1) both;}
+.pres-donut circle{animation:donutIn 1s cubic-bezier(.4,0,.2,1) both;}
+@keyframes donutIn{from{stroke-dasharray:0 1000}}
+.cc-bar{transform-origin:bottom;animation:colIn .7s cubic-bezier(.4,0,.2,1) both;}
+.cc-col:nth-child(2) .cc-bar{animation-delay:.05s}.cc-col:nth-child(3) .cc-bar{animation-delay:.1s}.cc-col:nth-child(4) .cc-bar{animation-delay:.15s}.cc-col:nth-child(5) .cc-bar{animation-delay:.2s}.cc-col:nth-child(n+6) .cc-bar{animation-delay:.25s}
+@keyframes colIn{from{transform:scaleY(0)}}
+.tl-wrap rect{transform-box:fill-box;transform-origin:bottom;animation:colIn .6s cubic-bezier(.4,0,.2,1) both;}
+.kpi-dist span{transform-origin:left;animation:distIn .6s cubic-bezier(.4,0,.2,1) both;}
+@keyframes distIn{from{transform:scaleX(0)}}
+.xt td{animation:cellIn .4s ease-out both;}
+@keyframes cellIn{from{opacity:0}}
+.no-anim .donut circle,.no-anim .cc-bar,.no-anim .tl-wrap rect,.no-anim .kpi-dist span,.no-anim .xt td{animation:none;}
+.no-anim .bar-fill{transition:none;}
+.lk-replay{margin-top:8px;}@media(max-width:900px){
+  .app-rail .sidebar-nav-item span{display:block;}
+  body.rail-on .app-rail{scrollbar-width:none;}
+  body.rail-on .app-rail::-webkit-scrollbar{display:none;}
+  .app-rail .sidebar-nav-item{flex:1 0 52px;}
+}
