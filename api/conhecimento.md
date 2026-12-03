@@ -48,6 +48,12 @@ Editar quadro (botão de lápis no canto do quadro): Título, Cor, Ordenar por (
 Meta: escolha um valor e "no mínimo" ou "no máximo" uma porcentagem (ex.: "Aprovado no mínimo 60%"). O quadro fica verde, amarelo (até 5 pontos percentuais da meta) ou vermelho.
 Período: quando a planilha tem datas, escolha De e Até. Com o período definido, "Comparar com" mostra a variação contra o período anterior ou o mesmo período do ano passado. Limpar período tira o filtro de datas.
 
+## Personalizar o painel e a apresentação
+palavras: personalizar, customizar, aparência do painel, esconder seção, ordem das seções, colunas, quadros por linha, densidade, compacto, só porcentagem, só quantidade, gráfico de rosca, pizza, donut, colunas, tipo de gráfico, título da apresentação, slides, tema escuro, cor de destaque, logotipo, mascote, avanço automático, passar slides sozinho
+No painel da planilha, clique em Personalizar (barra acima dos quadros). Abre uma gaveta à direita com duas abas; as mudanças aparecem na hora e ficam guardadas para o modelo, neste navegador. Voltar ao padrão desfaz a aba aberta.
+Aba Painel: Seções do painel (marque o que aparece — Indicadores, Pergunte aos dados, Quadros, Evolução no tempo, Cruzamento, Análise automática — e use as setas para mudar a ordem), Quadros por linha (Auto, 1 a 4), Densidade (Confortável ou Compacta), Valores nos quadros (% e quantidade, Só % ou Só quantidade), Gráfico padrão dos quadros (Barras, Cards ou Tabela) e Gráfico de cada quadro (Barras, Colunas, Rosca, Cards ou Tabela). O gráfico de um quadro também pode ser trocado em Editar quadro (lápis), no campo Gráfico.
+Aba Apresentação: Título e Subtítulo da abertura; Slides (Abertura, Um slide por quadro, Evolução no tempo, Cruzamento, Análise automática); Quadros na apresentação; Gráfico nos slides dos quadros (Cards, Barras ou Rosca); Categorias por slide (5, 8 ou 12); Valores; Tema (Como estiver, Claro ou Escuro); Cor de destaque; Avanço automático (Desligado, 5, 10 ou 20 segundos); Mostrar o logotipo e Mostrar a Cápsula. O botão Apresentar agora abre os slides. O visual escolhido vai junto quando a apresentação é salva na Biblioteca ou compartilhada por link.
+
 ## Painel: perguntar aos dados e resumo com IA
 palavras: pergunte aos dados, perguntar, pergunta, quem mais, qual vendeu, resumo, resumo com ia, análise automática, observações, texto do painel
 Pergunte aos dados: escreva uma pergunta como "qual vendedor vendeu mais em março?". A IA só escolhe a consulta; o sistema faz as contas com os dados reais e mostra o resultado.

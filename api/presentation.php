@@ -68,7 +68,38 @@ function cleanPresentation($p): ?array {
     if ($sum !== '') $out['summary'] = $sum;
     if ($tl = cleanTimeline($p['timeline'] ?? null)) $out['timeline'] = $tl;
     if ($cr = cleanCross($p['cross'] ?? null)) $out['cross'] = $cr;
+    if ($look = cleanLook($p['look'] ?? null)) $out['look'] = $look;
     return $out;
+}
+
+/** Visual escolhido para a apresentação (Personalizar → Apresentação). Só valores conhecidos. */
+function cleanLook($l): ?array {
+    if (!is_array($l)) return null;
+    $pick = fn($v, array $ok, $def) => in_array($v, $ok, true) ? $v : $def;
+    $slides = [];
+    foreach (['cover', 'fields', 'time', 'cross', 'obs'] as $k) {
+        $slides[$k] = !isset($l['slides'][$k]) || !empty($l['slides'][$k]);
+    }
+    $hidden = [];
+    foreach (array_slice(is_array($l['hiddenFields'] ?? null) ? $l['hiddenFields'] : [], 0, MAX_FIELDS) as $h) {
+        $h = mb_substr(trim((string)$h), 0, 120);
+        if ($h !== '') $hidden[] = $h;
+    }
+    $accent = (string)($l['accent'] ?? '');
+    return [
+        'title'        => cleanText($l['title'] ?? '', 80),
+        'subtitle'     => cleanText($l['subtitle'] ?? '', 160),
+        'slides'       => $slides,
+        'hiddenFields' => $hidden,
+        'chart'        => $pick($l['chart'] ?? '', ['cards', 'bars', 'donut'], 'cards'),
+        'perSlide'     => $pick((int)($l['perSlide'] ?? 8), [5, 8, 12], 8),
+        'values'       => $pick($l['values'] ?? '', ['both', 'pct', 'n'], 'both'),
+        'theme'        => $pick($l['theme'] ?? '', ['', 'light', 'dark'], ''),
+        'accent'       => preg_match('/^#[0-9a-fA-F]{6}$/', $accent) ? $accent : '',
+        'logo'         => !isset($l['logo']) || !empty($l['logo']),
+        'mascot'       => !isset($l['mascot']) || !empty($l['mascot']),
+        'auto'         => $pick((int)($l['auto'] ?? 0), [0, 5, 10, 20], 0),
+    ];
 }
 
 function cleanText($v, int $max): string {

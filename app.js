@@ -576,6 +576,8 @@ document.getElementById('dash-main').addEventListener('click',e=>{
   if(dl){if(sheetData.length)quickExport(dl.dataset.dl);else showToast('Nenhuma linha com os filtros atuais.');return;}
   const view=e.target.closest('[data-view]');
   if(view){viewMode=view.dataset.view;try{localStorage.setItem('acredite.view',viewMode);}catch(er){}render();return;}
+  const look=e.target.closest('[data-look-open]');
+  if(look){openLook(look.dataset.lookOpen);return;}
   const edit=e.target.closest('[data-edit-panel]');
   if(edit){editPanel(Number(edit.dataset.editPanel));return;}
   const act=e.target.closest('[data-panels]');
@@ -632,6 +634,8 @@ function editPanel(index){
     <input class="lib-field" id="pe-title" maxlength="60" value="${esc(p.title)}">
     <div class="lib-field-lbl">Cor</div>
     <div class="pe-swatches">${SWATCH_COLORS.map(c=>`<button type="button" class="pe-sw${c.toUpperCase()===p.color.toUpperCase()?' on':''}" data-color="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}</div>
+    <label class="lib-field-lbl" for="pe-chart">Gráfico</label>
+    <select class="lib-field" id="pe-chart">${[['','Padrão do painel ('+VIEW_LABELS[viewMode]+')'],...Object.entries(CHART_LABELS)].map(([v,l])=>`<option value="${v}"${(dispCfg.charts[panelChartKey(p)]||'')===v?' selected':''}>${l}</option>`).join('')}</select>
     <div class="pe-grid">
       <div><label class="lib-field-lbl" for="pe-sort">Ordenar por</label>
         <select class="lib-field" id="pe-sort"><option value="count"${p.sort==='count'?' selected':''}>Mais frequentes</option><option value="az"${p.sort==='az'?' selected':''}>Ordem alfabética</option></select></div>
@@ -669,6 +673,9 @@ function editPanel(index){
     const gc=document.getElementById('pe-goal-cat').value;
     const gv=Math.min(100,Math.max(0,parseFloat(String(document.getElementById('pe-goal-val').value).replace(',','.'))||0));
     p.goal=gc?{cat:gc,op:document.getElementById('pe-goal-op').value==='max'?'max':'min',val:Math.round(gv*10)/10}:null;
+    const ch=document.getElementById('pe-chart').value;
+    if(ch)dispCfg.charts[panelChartKey(p)]=ch;else delete dispCfg.charts[panelChartKey(p)];
+    saveLook();
   };
   const move=dir=>{
     apply();
@@ -694,6 +701,38 @@ function autoSaveInfographic(){
 // ── Quadros (painéis) ─────────────────────────────────────────────
 // Cada quadro mostra uma coluna da planilha. Começa com os campos do modelo e pode ser
 // editado durante a análise (título, cor, ordem, quantidade, ocultar, adicionar outros).
+// ── Personalização do painel e da apresentação (guardada por modelo, neste navegador) ──
+const SECTION_NAMES={kpi:'Indicadores',ask:'Pergunte aos dados',panels:'Quadros',time:'Evolução no tempo',cross:'Cruzamento',obs:'Análise automática'};
+const DISP_DEFAULT={sections:['kpi','ask','panels','time','cross','obs'],hidden:[],cols:'auto',density:'normal',values:'both',charts:{}};
+const PRES_DEFAULT={title:'',subtitle:'',slides:{cover:true,fields:true,time:true,cross:true,obs:true},hiddenFields:[],
+  chart:'cards',perSlide:8,values:'both',theme:'',accent:'',logo:true,mascot:true,auto:0};
+let dispCfg=structuredClone(DISP_DEFAULT),presCfg=structuredClone(PRES_DEFAULT),lookModelId=null;
+function lookKey(id){return 'acredite.look:'+(id||'');}
+function mergeLook(saved){
+  const d={...structuredClone(DISP_DEFAULT),...(saved.disp||{})};
+  // Seções novas (de versões futuras) entram no fim; nomes desconhecidos saem
+  d.sections=[...d.sections.filter(s=>SECTION_NAMES[s]),...DISP_DEFAULT.sections.filter(s=>!d.sections.includes(s))];
+  d.charts={...(d.charts||{})};
+  const p={...structuredClone(PRES_DEFAULT),...(saved.pres||{})};
+  p.slides={...PRES_DEFAULT.slides,...((saved.pres||{}).slides||{})};
+  return{disp:d,pres:p};
+}
+// Carrega a personalização do modelo ativo (só troca quando o modelo muda)
+function ensureLook(){
+  const id=activeModel?activeModel.id:'';
+  if(lookModelId===id)return;
+  lookModelId=id;
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(lookKey(id))||'{}');}catch(e){}
+  ({disp:dispCfg,pres:presCfg}=mergeLook(saved));
+}
+function saveLook(){
+  try{localStorage.setItem(lookKey(lookModelId),JSON.stringify({disp:dispCfg,pres:presCfg}));}catch(e){}
+}
+// Tipo de gráfico de um quadro: o escolhido para ele ou o padrão do painel (Barras/Cards/Tabela)
+function panelChartKey(p){return p.key||('col:'+p.title);}
+function panelChart(p){return dispCfg.charts[panelChartKey(p)]||viewMode;}
+
 let panelCfg=[]; // [{index, title, color, key, sort:'count'|'az', limit, hidden}]
 const MAX_PANEL_CATS=50; // colunas com mais valores diferentes que isso não viram quadro
 let viewMode='bars';
@@ -920,14 +959,17 @@ function timeStats(td){
   const iMax=t.indexOf(Math.max(...t)),iMin=t.indexOf(Math.min(...t));
   const avg=t.reduce((a,b)=>a+b,0)/n;
   const last=t[n-1],prev=t[n-2];
-  const delta=prev?((last-prev)/prev*100):null;
+  // Período de hoje ainda não acabou: a comparação com o anterior enganaria
+  const d=new Date(),todayIso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const partial=p[n-1].label===periodLabel(periodKey(todayIso,td.gran),td.gran);
+  const delta=prev&&!partial?((last-prev)/prev*100):null;
   const fmt=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1});
   const cell=(lbl,val,sub,cls='')=>`<div class="tl-stat${cls}"><span>${lbl}</span><b>${val}</b><small>${sub}</small></div>`;
   return `<div class="tl-stats">
     ${cell('Pico',fmt(t[iMax]),esc(p[iMax].label))}
     ${cell('Menor',fmt(t[iMin]),esc(p[iMin].label))}
     ${cell('Média',fmt(avg),`por ${GRAN_NAME[td.gran]}`)}
-    ${cell('Último',fmt(last),delta===null?esc(p[n-1].label):`${delta>=0?'+':''}${fmt(delta)}% vs. anterior`,delta===null?'':delta>=0?' up':' down')}
+    ${cell(partial?'Período atual':'Último',fmt(last),partial?`${esc(p[n-1].label)} · em andamento`:delta===null?esc(p[n-1].label):`${delta>=0?'+':''}${fmt(delta)}% vs. anterior`,delta===null?'':delta>=0?' up':' down')}
   </div>`;
 }
 function timeSection(){
@@ -1261,12 +1303,14 @@ document.getElementById('dash-main').addEventListener('toggle',e=>{
 
 // ── Render ────────────────────────────────────────────────────────
 const VIEW_LABELS={bars:'Barras',cards:'Cards',table:'Tabela'};
+const CHART_LABELS={bars:'Barras',columns:'Colunas',donut:'Rosca',cards:'Cards',table:'Tabela'};
 function panelToolbar(){
   const addable=cols.filter(c=>canBePanel(c)&&!panelList().some(p=>p.index===c.index));
   return `<div class="panel-toolbar">
     <div class="seg" role="group" aria-label="Exibição">${Object.entries(VIEW_LABELS).map(([k,l])=>`<button class="seg-btn${viewMode===k?' on':''}" data-view="${k}" aria-pressed="${viewMode===k}">${l}</button>`).join('')}</div>
     ${addable.length?`<select class="tb-select" id="panel-add" aria-label="Adicionar quadro"><option value="">+ Adicionar quadro</option>${addable.map(c=>`<option value="${c.index}">${esc(c.name)}</option>`).join('')}</select>`:''}
     <div class="tb-spacer"></div>
+    <button class="tb-btn tb-look" data-look-open="disp" title="Seções, colunas, densidade, valores e gráfico de cada quadro"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Personalizar</button>
     <button class="tb-btn" data-panels="reset" title="Voltar aos quadros do modelo">Restaurar</button>
     <button class="tb-btn" data-panels="model" title="Guardar títulos, cores e ordem dos quadros no modelo">Salvar no modelo</button>
   </div>`;
@@ -1285,22 +1329,48 @@ function panelHtml(p,total,cmp){
   };
   const showDl=!!(cmp&&cmp.total);
   let body='';
+  const type=panelChart(p);
+  // Tons da cor do quadro para rosca e colunas (a maior categoria em cor cheia)
+  const shade=(r,i)=>r.other?'var(--muted)':`color-mix(in srgb,${p.color} ${Math.max(28,100-i*12)}%,var(--white))`;
   if(!rows.length)body='<div class="p-empty">Sem valores com os filtros atuais.</div>';
-  else if(viewMode==='cards'){
+  else if(type==='donut'){
+    const sum=rows.reduce((s,r)=>s+r.v,0)||1;
+    const R=52,C=2*Math.PI*R;let off=0;
+    const arcs=rows.map((r,i)=>{
+      const len=r.v/sum*C;
+      const a=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${shade(r,i)}" stroke-width="22" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"><title>${esc(r.k)}: ${pctOf(r.v)}%</title></circle>`;
+      off+=len;return a;
+    }).join('');
+    const top=rows[0];
+    body=`<div class="donut-wrap">
+      <svg class="donut" viewBox="0 0 140 140" role="img" aria-label="Distribuição de ${esc(p.title)}">${arcs}
+        <text x="70" y="68" text-anchor="middle" class="donut-pct">${pctOf(top.v)}%</text>
+        <text x="70" y="85" text-anchor="middle" class="donut-lbl">${esc(top.k.length>14?top.k.slice(0,13)+'…':top.k)}</text></svg>
+      <div class="donut-legend">${rows.map((r,i)=>`<div class="lg-row${cls(r)}"${attrs(r)}><span class="cat-dot" style="background:${shade(r,i)}"></span><span class="lg-k">${esc(r.k)}</span><span class="bar-pct">${pctOf(r.v)}%</span><span class="bar-n">${r.v.toLocaleString('pt-BR')}</span>${dl(r)}</div>`).join('')}</div>
+    </div>`;
+  }else if(type==='columns'){
+    const max=Math.max(...rows.map(r=>r.v),1);
+    body=`<div class="colchart">${rows.map((r,i)=>`<div class="cc-col${cls(r)}"${attrs(r)}>
+      <span class="cc-val"><span class="bar-pct">${pctOf(r.v)}%</span><span class="bar-n">${r.v.toLocaleString('pt-BR')}</span></span>
+      <span class="cc-bar" style="height:${Math.max(3,r.v/max*100).toFixed(1)}%;background:${shade(r,i)}"></span>
+      <span class="cc-k" title="${esc(r.k)}">${esc(r.k)}</span>
+    </div>`).join('')}</div>`;
+  }else if(type==='cards'){
     body=`<div class="cat-cards">${rows.map(r=>`<div class="cat-card${cls(r)}"${attrs(r)}><div class="cat-pct">${pctOf(r.v)}%</div><div class="cat-key">${esc(r.k)}</div><div class="cat-n">${r.v.toLocaleString('pt-BR')} registros ${dl(r)}</div><div class="bar-track"><div class="bar-fill" data-pct="${pctOf(r.v)}" style="background:${p.color}"></div></div></div>`).join('')}</div>`;
-  }else if(viewMode==='table'){
+  }else if(type==='table'){
     body=`<table class="cat-table"><thead><tr><th>Categoria</th><th>Qtd.</th><th>%</th>${showDl?'<th>Variação</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr class="${cls(r).trim()}"${attrs(r)}><td><span class="cat-dot" style="background:${r.other?'var(--muted)':p.color}"></span>${esc(r.k)}</td><td>${r.v.toLocaleString('pt-BR')}</td><td>${pctOf(r.v)}%</td>${showDl?`<td>${dl(r)}</td>`:''}</tr>`).join('')}</tbody></table>`;
   }else{
     body=rows.map(r=>`<div class="bar-row${cls(r)}"${attrs(r)}><div class="bar-meta"><span class="bar-key">${esc(r.k)}</span><div class="bar-r">${dl(r)}<span class="bar-pct">${pctOf(r.v)}%</span><span class="bar-n">${r.v.toLocaleString('pt-BR')}</span></div></div><div class="bar-track"><div class="bar-fill" data-pct="${pctOf(r.v)}" style="background:${p.color}"></div></div></div>`).join('');
   }
   const g=goalStatus(p.goal,p.counts,total);
   const goal=g?`<div class="goal goal-${g.state}" title="Meta ${g.word}"><span class="goal-dot" aria-hidden="true"></span>${esc(g.text)}<span class="sr-only"> — meta ${g.word}</span></div>`:'';
-  return `<div class="panel view-${viewMode}" style="--pc:${p.color}">
+  return `<div class="panel view-${type}" style="--pc:${p.color}">
     <div class="p-head"><div><div class="p-name">${esc(p.title)}</div><div class="p-cats">${p.counts.length} ${p.counts.length===1?'categoria':'categorias'}</div></div>
     <button class="p-edit" data-edit-panel="${p.index}" title="Editar quadro" aria-label="Editar quadro ${esc(p.title)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
     ${goal}${body}</div>`;
 }
 function render(){
+  ensureLook();
   const main=document.getElementById('dash-main');
   const total=sheetData.length;
   const panels=panelList();
@@ -1334,14 +1404,25 @@ function render(){
   }
   const allN=allRows.length;
   const scope=total===allN?'Todas as linhas da aba':`${(total/Math.max(allN,1)*100).toFixed(0)}% de ${allN.toLocaleString('pt-BR')} linhas (filtros ativos)`;
-  html+=`<div class="kpi-block"><div class="kpi-main"><div class="kpi-lbl">Registros analisados</div><div class="kpi-num">${total.toLocaleString('pt-BR')}</div><div class="kpi-scope">${scope}</div>${cmpKpiHtml(cmp,total)}</div>${kpiCards?`<div class="kpi-summary">${kpiCards}</div>`:''}</div>`;
-  html+=askSection();
-  html+=panelToolbar();
-  if(panels.length)html+=`<div class="panels-grid view-${viewMode}">${panels.map(p=>panelHtml(p,total,cmp)).join('')}</div>`;
-  else html+=`<div class="p-none">Nenhum quadro visível. Marque campos na barra lateral ou use “+ Adicionar quadro”.</div>`;
-  html+=timeSection()+crossSection();
-  html+=buildObs(panels,total,cmp);
+  // Cada seção vira um bloco; a ordem e o que aparece vêm da personalização do painel
+  const gridStyle=dispCfg.cols==='auto'?'':` style="grid-template-columns:repeat(${+dispCfg.cols},minmax(0,1fr))"`;
+  const parts={
+    kpi:()=>`<div class="kpi-block"><div class="kpi-main"><div class="kpi-lbl">Registros analisados</div><div class="kpi-num">${total.toLocaleString('pt-BR')}</div><div class="kpi-scope">${scope}</div>${cmpKpiHtml(cmp,total)}</div>${kpiCards?`<div class="kpi-summary">${kpiCards}</div>`:''}</div>`,
+    ask:()=>askSection(),
+    panels:()=>panelToolbar()+(panels.length
+      ?`<div class="panels-grid view-${viewMode}${dispCfg.cols==='auto'?'':' fixed-cols'}"${gridStyle}>${panels.map(p=>panelHtml(p,total,cmp)).join('')}</div>`
+      :`<div class="p-none">Nenhum quadro visível. Marque campos na barra lateral ou use “+ Adicionar quadro”.</div>`),
+    time:()=>timeSection(),
+    cross:()=>crossSection(),
+    obs:()=>buildObs(panels,total,cmp),
+  };
+  html+=dispCfg.sections.filter(s=>!dispCfg.hidden.includes(s)).map(s=>parts[s]()).join('');
+  // Sem a seção de quadros, o botão Personalizar continua acessível
+  if(dispCfg.hidden.includes('panels'))html+=`<div class="panel-toolbar"><div class="tb-spacer"></div><button class="tb-btn" data-look-open="disp">Personalizar painel</button></div>`;
   main.innerHTML=html;
+  main.classList.toggle('dens-compact',dispCfg.density==='compact');
+  main.classList.toggle('vals-pct',dispCfg.values==='pct');
+  main.classList.toggle('vals-n',dispCfg.values==='n');
   updateCmpPrevBtn();
   requestAnimationFrame(()=>{
     document.querySelectorAll('.bar-fill').forEach(el=>{
@@ -1414,7 +1495,9 @@ let presSlides=[], presIdx=0;
 
 // Dados da apresentação atual (é o que vai para a biblioteca)
 function presentationData(){
+  ensureLook();
   return{
+    look:structuredClone(presCfg), // o visual escolhido vai junto para a biblioteca e os links
     model:activeModel.name,
     total:sheetData.length,
     fields:fieldsData(panelList()).map(f=>({...f,counts:f.counts.slice(0,100)})),
@@ -1485,62 +1568,112 @@ function filtersText(list){
   return (list||[]).map(f=>`${esc(f.field)} = ${esc(f.value)}`).join(' · ');
 }
 
+// Personalização da apresentação em uso (null nas comparações, que usam o visual padrão)
+let presLook=null;
+function lookFrom(data){
+  const l=data&&data.look||{};
+  const L={...structuredClone(PRES_DEFAULT),...l,slides:{...PRES_DEFAULT.slides,...(l.slides||{})},hiddenFields:Array.isArray(l.hiddenFields)?l.hiddenFields:[]};
+  // Itens da biblioteca e links compartilhados: só valores conhecidos (a cor vai para um style)
+  if(!/^#[0-9a-fA-F]{6}$/.test(L.accent||''))L.accent='';
+  if(!['cards','bars','donut'].includes(L.chart))L.chart='cards';
+  if(![5,8,12].includes(+L.perSlide))L.perSlide=8;
+  if(!['both','pct','n'].includes(L.values))L.values='both';
+  if(![0,5,10,20].includes(+L.auto))L.auto=0;
+  return L;
+}
+// Valor de uma categoria conforme a escolha: percentual, quantidade ou os dois
+function presVal(L,v,total){
+  const pct=total?((v/total)*100).toFixed(1):'0';
+  const n=v.toLocaleString('pt-BR');
+  if(L.values==='n')return{main:n,sub:'registros'};
+  if(L.values==='pct')return{main:`${pct}%`,sub:''};
+  return{main:`${pct}%`,sub:`${n} registros`};
+}
+// Rosca em SVG para os slides (cores fixas em tons da cor do campo)
+function presDonut(rows,color,total){
+  const sum=rows.reduce((s,[,v])=>s+v,0)||1,R=70,C=2*Math.PI*R;let off=0;
+  const arcs=rows.map(([k,v],i)=>{
+    const len=v/sum*C;
+    const a=`<circle r="${R}" cx="90" cy="90" fill="none" stroke="color-mix(in srgb,${color} ${Math.max(28,100-i*12)}%,#fff)" stroke-width="30" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)"><title>${esc(k)}</title></circle>`;
+    off+=len;return a;
+  }).join('');
+  const top=rows[0];
+  return `<svg viewBox="0 0 180 180" class="pres-donut" role="img" aria-label="Distribuição">${arcs}<text x="90" y="88" text-anchor="middle" class="donut-pct">${total?(top[1]/total*100).toFixed(1):0}%</text><text x="90" y="108" text-anchor="middle" class="donut-lbl">${esc(top[0].length>16?top[0].slice(0,15)+'…':top[0])}</text></svg>`;
+}
+
 function startPresentation(data=presentationData(),date=new Date(),title=''){
   const total=data.total;
-  const fields=data.fields.filter(f=>f.counts.length);
-  if(!fields.length&&!total){showToast('Carregue uma planilha primeiro');return;}
+  const L=lookFrom(data);
+  presLook=L;
+  const fields=data.fields.filter(f=>f.counts.length&&!L.hiddenFields.includes(f.key||f.name));
+  if(!data.fields.some(f=>f.counts.length)&&!total){showToast('Carregue uma planilha primeiro');return;}
 
-  const meta=[title?`<strong>${esc(title)}</strong>`:'',`Modelo ${esc(data.model)}`,date.toLocaleDateString('pt-BR'),
+  const coverTitle=L.title||title;
+  const meta=[coverTitle&&!L.title?`<strong>${esc(coverTitle)}</strong>`:'',`Modelo ${esc(data.model)}`,date.toLocaleDateString('pt-BR'),
     data.filters&&data.filters.length?`Filtro: ${filtersText(data.filters)}`:''].filter(Boolean).join('<br>');
   presSlides=[];
 
-  // Slide 0: visão geral
-  presSlides.push(()=>{
-    return `
+  // Slide de abertura: visão geral
+  if(L.slides.cover)presSlides.push(()=>`
       <div class="pres-header">
-        ${presBrand()}
+        ${L.logo?presBrand():'<span></span>'}
         <div class="pres-meta">${meta}</div>
       </div>
+      ${L.title?`<div class="pres-cover-title">${esc(L.title)}</div>`:''}
+      ${L.subtitle?`<div class="pres-cover-sub">${esc(L.subtitle)}</div>`:''}
       <div class="pres-kpi">${total.toLocaleString('pt-BR')}</div>
-      <div class="pres-kpi-lbl">Registros Analisados</div>
+      <div class="pres-kpi-lbl">Registros analisados</div>
       <div class="pres-panels">
         ${fields.map(f=>{
-          const top=f.counts[0];
-          const topPct=total?((top[1]/total)*100).toFixed(1):'0';
+          const top=f.counts[0],val=presVal(L,top[1],total);
           return `<div class="pres-panel" style="--pc:${f.color}">
             <div class="pres-p-name">${esc(f.name)}</div>
-            <div style="font-size:22px;font-weight:800;color:${f.color};letter-spacing:-.03em">${topPct}%</div>
+            <div style="font-size:22px;font-weight:800;color:${f.color};letter-spacing:-.03em">${val.main}</div>
             <div style="font-size:11px;color:var(--mid);margin-top:2px">${esc(top[0])}</div>
           </div>`;
         }).join('')}
-      </div>`;
-  });
+      </div>`);
 
-  // Slides por campo
-  fields.forEach(f=>{
+  // Um slide por campo, no gráfico escolhido
+  if(L.slides.fields)fields.forEach(f=>{
     presSlides.push(()=>{
+      const rows=f.counts.slice(0,L.perSlide);
+      const pctOf=v=>total?((v/total)*100).toFixed(1):'0';
+      let body;
+      if(L.chart==='bars'){
+        body=`<div class="pres-hbars">${rows.map(([k,v])=>{const val=presVal(L,v,total);return `<div class="pres-hbar">
+          <div class="pres-hbar-k" title="${esc(k)}">${esc(k)}</div>
+          <div class="pres-bar-track"><div class="pres-bar-fill" data-pct="${pctOf(v)}" style="background:${f.color}"></div></div>
+          <div class="pres-hbar-v" style="color:${f.color}">${val.main}${val.sub?`<small>${val.sub}</small>`:''}</div></div>`;}).join('')}</div>`;
+      }else if(L.chart==='donut'){
+        body=`<div class="pres-donut-wrap">${presDonut(rows,f.color,total)}<div class="pres-donut-legend">${rows.map(([k,v],i)=>{const val=presVal(L,v,total);return `<div class="pres-lg-row"><span class="cat-dot" style="background:color-mix(in srgb,${f.color} ${Math.max(28,100-i*12)}%,#fff)"></span><span class="pres-lg-k">${esc(k)}</span><b>${val.main}</b>${val.sub?`<small>${val.sub}</small>`:''}</div>`;}).join('')}</div></div>`;
+      }else{
+        body=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px">
+          ${rows.map(([k,v])=>{
+            const val=presVal(L,v,total);
+            return `<div class="pres-panel" style="--pc:${f.color}">
+              <div style="font-size:20px;font-weight:800;color:${f.color};letter-spacing:-.02em">${val.main}</div>
+              <div style="font-size:13px;font-weight:600;color:var(--ink);margin:3px 0">${esc(k)}</div>
+              ${val.sub?`<div style="font-size:10px;color:var(--muted)">${val.sub}</div>`:''}
+              <div class="pres-bar-track" style="margin-top:10px"><div class="pres-bar-fill" data-pct="${pctOf(v)}" style="background:${f.color}"></div></div>
+            </div>`;
+          }).join('')}
+        </div>`;
+      }
+      const more=f.counts.length-rows.length;
       return `
         <div class="pres-header">
           <div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:${f.color}">${esc(f.name)}</div>
           <div class="pres-meta">${f.cats} ${f.cats===1?'categoria':'categorias'} · ${total.toLocaleString('pt-BR')} registros</div>
         </div>
         ${(g=>g?`<div class="goal goal-${g.state}" style="margin:-24px 0 20px;display:inline-flex"><span class="goal-dot"></span>${esc(g.text)} — ${g.word}</div>`:'')(goalStatus(f.goal,f.counts,total))}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px">
-          ${f.counts.slice(0,8).map(([k,v])=>{
-            const pct=total?((v/total)*100).toFixed(1):'0';
-            return `<div class="pres-panel" style="--pc:${f.color}">
-              <div style="font-size:20px;font-weight:800;color:${f.color};letter-spacing:-.02em">${pct}%</div>
-              <div style="font-size:13px;font-weight:600;color:var(--ink);margin:3px 0">${esc(k)}</div>
-              <div style="font-size:10px;color:var(--muted)">${v.toLocaleString('pt-BR')} registros</div>
-              <div class="pres-bar-track" style="margin-top:10px"><div class="pres-bar-fill" data-pct="${pct}" style="background:${f.color}"></div></div>
-            </div>`;
-          }).join('')}
-        </div>`;
+        ${body}
+        ${more>0?`<div class="pres-more">+${more} ${more===1?'categoria':'categorias'} não mostradas</div>`:''}`;
     });
   });
 
   // Evolução no tempo e cruzamento (quando estavam abertos ao salvar/apresentar)
-  const tl=data.timeline;
+  const tl=L.slides.time?data.timeline:null;
   if(tl&&tl.periods&&tl.periods.length){
     presSlides.push(()=>`
       <div class="pres-header">
@@ -1549,7 +1682,7 @@ function startPresentation(data=presentationData(),date=new Date(),title=''){
       </div>
       <div class="pres-chart">${timeSvg(tl)}</div>`);
   }
-  const cr=data.cross;
+  const cr=L.slides.cross?data.cross:null;
   if(cr&&cr.rows&&cr.rows.length){
     presSlides.push(()=>`
       <div class="pres-header">
@@ -1560,7 +1693,7 @@ function startPresentation(data=presentationData(),date=new Date(),title=''){
   }
 
   // Slide final: análise automática
-  const {ins,sug}=analyzeFields(fields,total);
+  const {ins,sug}=L.slides.obs?analyzeFields(fields,total):{ins:[],sug:[]};
   if(ins.length||sug.length){
     presSlides.push(()=>`
       <div class="pres-header">
@@ -1571,17 +1704,32 @@ function startPresentation(data=presentationData(),date=new Date(),title=''){
       ${sug.length?`<div class="pres-obs-lbl" style="color:var(--cyan)">Sugestões de melhoria</div><div class="pres-obs">${sug.map(s=>`<div class="obs-sug-line">${s}</div>`).join('')}</div>`:''}`);
   }
 
+  if(!presSlides.length){showToast('Nenhum slide escolhido. Abra Personalizar → Apresentação.');return;}
   openSlides();
 }
 
+let presAutoTimer=null;
+function presAutoStop(){clearInterval(presAutoTimer);presAutoTimer=null;}
 function openSlides(){
+  const L=presLook||{};
   presIdx=0;
+  // Tema escolhido na personalização vale para esta apresentação; "" mantém o botão de tema
+  if(L.theme==='dark')presDark=true;else if(L.theme==='light')presDark=false;
   presApplyTheme();
+  const slide=document.getElementById('pres-slide');
+  // Cor de destaque: títulos de seção (--accent) e o número grande da abertura (--grad)
+  ['--accent','--grad'].forEach(v=>{if(L.accent)slide.style.setProperty(v,L.accent);else slide.style.removeProperty(v);});
   renderPresSlide();
   document.getElementById('presentation-overlay').classList.add('show');
-  speedBarOn(true);
+  speedBarOn(L.mascot!==false);
   // O mascote entra depois da abertura (0,35 s) e só no slide de visão geral
-  setTimeout(()=>{if(presIdx===0&&document.getElementById('presentation-overlay').classList.contains('show'))presMascotRun();},450);
+  if(L.mascot!==false)setTimeout(()=>{if(presIdx===0&&document.getElementById('presentation-overlay').classList.contains('show'))presMascotRun();},450);
+  // Avanço automático: passa de slide sozinho e para no último
+  presAutoStop();
+  if(+L.auto>0)presAutoTimer=setInterval(()=>{
+    if(!document.getElementById('presentation-overlay').classList.contains('show')){presAutoStop();return;}
+    if(presIdx<presSlides.length-1){presIdx++;renderPresSlide();}else presAutoStop();
+  },+L.auto*1000);
 }
 // Modo escuro: fica ligado enquanto a pessoa não desligar (vale para todas as apresentações)
 let presDark=false;
@@ -1601,6 +1749,7 @@ function deltaHtml(d){
 
 // a = mais antiga, b = mais recente (itens da biblioteca)
 function startComparison(a,b){
+  presLook=null; // comparação usa o visual padrão
   const pa=a.presentation,pb=b.presentation,ta=pa.total,tb=pb.total;
   const pairs=pb.fields.map(fb=>[pa.fields.find(fa=>sameField(fa,fb)),fb]).filter(([fa,fb])=>fa&&fb.counts.length);
   if(!pairs.length){showToast('As duas apresentações não têm campos em comum.');return;}
@@ -1675,6 +1824,7 @@ let presReadOnly=false; // true quando aberto por link compartilhado (não fecha
 document.getElementById('pres-close-btn').addEventListener('click',()=>{
   if(presReadOnly)return;
   presMascotStop();
+  presAutoStop();
   speedBarOn(false);
   document.getElementById('presentation-overlay').classList.remove('show');
   if(document.fullscreenElement===document.getElementById('presentation-overlay'))document.exitFullscreen().catch(()=>{});
@@ -7189,3 +7339,147 @@ document.getElementById('model-grid').addEventListener('click',e=>{
   const b=e.target.closest('[data-first-model]');
   if(b)firstModelAct(b.dataset.firstModel);
 });
+// ── Personalizar: painel lateral com as abas Painel e Apresentação ─────────────
+// As mudanças do painel aparecem na hora atrás da gaveta; tudo fica guardado por modelo.
+let lookTab='disp';
+function lookDrawer(){
+  let d=document.getElementById('look-drawer');
+  if(d)return d;
+  d=document.createElement('aside');
+  d.id='look-drawer';d.className='look-drawer';d.hidden=true;
+  d.setAttribute('role','dialog');d.setAttribute('aria-modal','false');d.setAttribute('aria-labelledby','lk-title');
+  document.body.appendChild(d);
+  d.addEventListener('click',lookClick);
+  d.addEventListener('change',lookChange);
+  d.addEventListener('input',e=>{if(e.target.matches('input[type=text][data-lk]'))lookChange(e);});
+  d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();lookClose();}});
+  return d;
+}
+function openLook(tab){
+  if(!activeModel)return;
+  ensureLook();
+  lookTab=tab||lookTab;
+  const d=lookDrawer();
+  lookRender();
+  d.hidden=false;
+  document.body.classList.add('look-open');
+  d.querySelector(`[data-lk-tab="${lookTab}"]`).focus();
+}
+function lookClose(){
+  const d=document.getElementById('look-drawer');
+  if(!d||d.hidden)return;
+  d.hidden=true;
+  document.body.classList.remove('look-open');
+}
+const lkSeg=(name,cur,opts)=>`<div class="seg lk-seg" role="group">${opts.map(([v,l])=>`<button type="button" class="seg-btn${String(cur)===String(v)?' on':''}" data-lk="${name}" data-v="${v}" aria-pressed="${String(cur)===String(v)}">${l}</button>`).join('')}</div>`;
+const lkChk=(name,on,label,extra='')=>`<label class="lk-check"><input type="checkbox" data-lk="${name}"${extra}${on?' checked':''}><span>${label}</span></label>`;
+function lookRender(){
+  const d=lookDrawer();
+  const vis=panelCfg.filter(p=>!p.hidden);
+  const D=dispCfg,P=presCfg;
+  const dispHtml=`
+    <div class="lk-sec"><div class="lk-lbl">Seções do painel</div>
+      <p class="lk-help">Marque o que aparece e use as setas para mudar a ordem.</p>
+      <ol class="lk-order">${D.sections.map((s,i)=>`<li>
+        ${lkChk('section',!D.hidden.includes(s),SECTION_NAMES[s],` data-s="${s}"`)}
+        <span class="lk-move"><button type="button" data-lk-move="${i}" data-dir="-1" ${i===0?'disabled':''} aria-label="Subir ${SECTION_NAMES[s]}">↑</button><button type="button" data-lk-move="${i}" data-dir="1" ${i===D.sections.length-1?'disabled':''} aria-label="Descer ${SECTION_NAMES[s]}">↓</button></span>
+      </li>`).join('')}</ol></div>
+    <div class="lk-sec"><div class="lk-lbl">Quadros por linha</div>${lkSeg('cols',D.cols,[['auto','Auto'],[1,'1'],[2,'2'],[3,'3'],[4,'4']])}</div>
+    <div class="lk-sec"><div class="lk-lbl">Densidade</div>${lkSeg('density',D.density,[['normal','Confortável'],['compact','Compacta']])}</div>
+    <div class="lk-sec"><div class="lk-lbl">Valores nos quadros</div>${lkSeg('values',D.values,[['both','% e quantidade'],['pct','Só %'],['n','Só quantidade']])}</div>
+    <div class="lk-sec"><div class="lk-lbl">Gráfico padrão dos quadros</div>${lkSeg('view',viewMode,Object.entries(VIEW_LABELS))}</div>
+    ${vis.length?`<div class="lk-sec"><div class="lk-lbl">Gráfico de cada quadro</div>
+      <div class="lk-charts">${vis.map(p=>`<label class="lk-chart-row"><span class="cat-dot" style="background:${p.color}"></span><span class="lk-chart-name">${esc(p.title)}</span>
+        <select class="tb-select" data-lk="chart" data-k="${esc(panelChartKey(p))}"><option value="">Padrão</option>${Object.entries(CHART_LABELS).map(([v,l])=>`<option value="${v}"${D.charts[panelChartKey(p)]===v?' selected':''}>${l}</option>`).join('')}</select></label>`).join('')}</div></div>`:''}`;
+  const presHtml=`
+    <div class="lk-sec"><label class="lk-lbl" for="lk-ptitle">Título da apresentação</label>
+      <input type="text" class="lib-field" id="lk-ptitle" data-lk="ptitle" maxlength="80" placeholder="Ex.: Resultados do 3º trimestre" value="${esc(P.title)}">
+      <label class="lk-lbl" for="lk-psub" style="margin-top:10px">Subtítulo</label>
+      <input type="text" class="lib-field" id="lk-psub" data-lk="psub" maxlength="160" placeholder="Opcional" value="${esc(P.subtitle)}"></div>
+    <div class="lk-sec"><div class="lk-lbl">Slides</div>
+      ${lkChk('slide',P.slides.cover,'Abertura (visão geral)',' data-s="cover"')}
+      ${lkChk('slide',P.slides.fields,'Um slide por quadro',' data-s="fields"')}
+      ${lkChk('slide',P.slides.time,'Evolução no tempo',' data-s="time"')}
+      ${lkChk('slide',P.slides.cross,'Cruzamento',' data-s="cross"')}
+      ${lkChk('slide',P.slides.obs,'Análise automática',' data-s="obs"')}</div>
+    ${vis.length&&P.slides.fields?`<div class="lk-sec"><div class="lk-lbl">Quadros na apresentação</div>${vis.map(p=>lkChk('pfield',!P.hiddenFields.includes(p.key||p.title),`<span class="cat-dot" style="background:${p.color}"></span>${esc(p.title)}`,` data-k="${esc(p.key||p.title)}"`)).join('')}</div>`:''}
+    <div class="lk-sec"><div class="lk-lbl">Gráfico nos slides dos quadros</div>${lkSeg('pchart',P.chart,[['cards','Cards'],['bars','Barras'],['donut','Rosca']])}</div>
+    <div class="lk-sec"><div class="lk-lbl">Categorias por slide</div>${lkSeg('per',P.perSlide,[[5,'5'],[8,'8'],[12,'12']])}</div>
+    <div class="lk-sec"><div class="lk-lbl">Valores</div>${lkSeg('pvalues',P.values,[['both','% e quantidade'],['pct','Só %'],['n','Só quantidade']])}</div>
+    <div class="lk-sec"><div class="lk-lbl">Tema</div>${lkSeg('theme',P.theme,[['','Como estiver'],['light','Claro'],['dark','Escuro']])}</div>
+    <div class="lk-sec"><div class="lk-lbl">Cor de destaque</div>
+      <div class="pe-swatches lk-sw"><button type="button" class="pe-sw lk-sw-none${P.accent?'':' on'}" data-lk="accent" data-v="" aria-label="Cor padrão">A</button>${SWATCH_COLORS.map(c=>`<button type="button" class="pe-sw${P.accent.toUpperCase()===c.toUpperCase()?' on':''}" data-lk="accent" data-v="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}</div></div>
+    <div class="lk-sec"><div class="lk-lbl">Avanço automático</div>${lkSeg('auto',P.auto,[[0,'Desligado'],[5,'5 s'],[10,'10 s'],[20,'20 s']])}</div>
+    <div class="lk-sec">${lkChk('logo',P.logo,'Mostrar o logotipo acredite.se')}${lkChk('mascot',P.mascot,'Mostrar a Cápsula (mascote)')}</div>`;
+  d.innerHTML=`
+    <div class="lk-head"><h2 id="lk-title">Personalizar</h2><span class="lk-model">Modelo ${esc(activeModel.name)}</span>
+      <button type="button" class="lk-x" data-lk-close aria-label="Fechar">×</button></div>
+    <div class="lk-tabs" role="tablist">
+      <button type="button" role="tab" data-lk-tab="disp" aria-selected="${lookTab==='disp'}">Painel</button>
+      <button type="button" role="tab" data-lk-tab="pres" aria-selected="${lookTab==='pres'}">Apresentação</button>
+    </div>
+    <div class="lk-body">${lookTab==='disp'?dispHtml:presHtml}</div>
+    <div class="lk-foot">
+      <button type="button" class="exp-cancel" data-lk-reset>Voltar ao padrão</button>
+      <button type="button" class="lib-primary" data-lk-present>Apresentar agora</button>
+    </div>`;
+}
+function lookApply(){saveLook();render();}
+function lookClick(e){
+  const t=e.target;
+  if(t.closest('[data-lk-close]')){lookClose();return;}
+  const tab=t.closest('[data-lk-tab]');
+  if(tab){lookTab=tab.dataset.lkTab;lookRender();lookDrawer().querySelector(`[data-lk-tab="${lookTab}"]`).focus();return;}
+  if(t.closest('[data-lk-present]')){lookClose();startPresentation();return;}
+  if(t.closest('[data-lk-reset]')){
+    if(lookTab==='disp')dispCfg=structuredClone(DISP_DEFAULT);else presCfg=structuredClone(PRES_DEFAULT);
+    lookApply();lookRender();showToast(lookTab==='disp'?'Painel voltou ao padrão.':'Apresentação voltou ao padrão.');return;
+  }
+  const mv=t.closest('[data-lk-move]');
+  if(mv){
+    const i=+mv.dataset.lkMove,j=i+(+mv.dataset.dir),s=dispCfg.sections;
+    [s[i],s[j]]=[s[j],s[i]];
+    lookApply();lookRender();lookDrawer().querySelector(`[data-lk-move="${j}"][data-dir="${mv.dataset.dir}"]`)?.focus();return;
+  }
+  const b=t.closest('button[data-lk]');
+  if(!b)return;
+  const v=b.dataset.v,k=b.dataset.lk;
+  if(k==='cols')dispCfg.cols=v==='auto'?'auto':+v;
+  else if(k==='density')dispCfg.density=v;
+  else if(k==='values')dispCfg.values=v;
+  else if(k==='view'){viewMode=v;try{localStorage.setItem('acredite.view',v);}catch(er){}}
+  else if(k==='pchart')presCfg.chart=v;
+  else if(k==='per')presCfg.perSlide=+v;
+  else if(k==='pvalues')presCfg.values=v;
+  else if(k==='theme')presCfg.theme=v;
+  else if(k==='accent')presCfg.accent=v;
+  else if(k==='auto')presCfg.auto=+v;
+  lookApply();lookRender();
+  lookDrawer().querySelector(`button[data-lk="${k}"][data-v="${v}"]`)?.focus();
+}
+function lookChange(e){
+  const t=e.target,k=t.dataset.lk;
+  if(!k)return;
+  if(k==='section'){
+    const s=t.dataset.s;
+    dispCfg.hidden=t.checked?dispCfg.hidden.filter(x=>x!==s):[...dispCfg.hidden,s];
+  }else if(k==='chart'){
+    if(t.value)dispCfg.charts[t.dataset.k]=t.value;else delete dispCfg.charts[t.dataset.k];
+  }else if(k==='slide'){presCfg.slides[t.dataset.s]=t.checked;}
+  else if(k==='pfield'){
+    const f=t.dataset.k;
+    presCfg.hiddenFields=t.checked?presCfg.hiddenFields.filter(x=>x!==f):[...presCfg.hiddenFields,f];
+  }
+  else if(k==='logo')presCfg.logo=t.checked;
+  else if(k==='mascot')presCfg.mascot=t.checked;
+  else if(k==='ptitle')presCfg.title=t.value.slice(0,80);
+  else if(k==='psub')presCfg.subtitle=t.value.slice(0,160);
+  saveLook();
+  // Texto digitado não redesenha a gaveta (perderia o cursor)
+  if(k==='ptitle'||k==='psub')return;
+  if(lookTab==='disp')render();
+  if(k==='slide')lookRender(); // mostra ou esconde a lista de quadros
+}
+// Fecha a gaveta quando a análise some (outra tela abriu)
+new MutationObserver(()=>{if(document.getElementById('dashboard-screen').style.display!=='flex')lookClose();})
+  .observe(document.getElementById('dashboard-screen'),{attributes:true,attributeFilter:['style']});
